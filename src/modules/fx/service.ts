@@ -46,7 +46,7 @@ export interface FxQuote {
 }
 
 export class FxService {
-  private cache?: { snapshot: FxSnapshot; fetchedAt: number };
+  private cache?: { snapshot: FxSnapshot; fetchedAt: number; degraded: boolean };
   private pending?: Promise<FxRates>;
   private readonly cooldown = new Map<string, number>();
   constructor(private readonly d: {
@@ -68,7 +68,7 @@ export class FxService {
   private result(cached: boolean, degraded: boolean): FxRates {
     const c = this.cache!;
     const expires = Math.min(c.fetchedAt + this.d.quoteTtlMs, Date.parse(c.snapshot.observedAt) + this.d.maxAgeMs);
-    return { ...c.snapshot, fetchedAt: new Date(c.fetchedAt).toISOString(), expiresAt: new Date(expires).toISOString(), cached, degraded };
+    return { ...c.snapshot, fetchedAt: new Date(c.fetchedAt).toISOString(), expiresAt: new Date(expires).toISOString(), cached, degraded: degraded || c.degraded };
   }
   rates(): Promise<FxRates> {
     if (this.cache && this.valid(this.cache.snapshot) && this.now() - this.cache.fetchedAt < this.d.cacheMs && this.now() < Date.parse(this.result(true, false).expiresAt)) {
@@ -84,7 +84,7 @@ export class FxService {
       try {
         const snapshot = await provider.fetch();
         if (!this.valid(snapshot)) throw new Error("invalid or stale snapshot");
-        this.cache = { snapshot, fetchedAt: this.now() };
+        this.cache = { snapshot, fetchedAt: this.now(), degraded: index > 0 };
         this.cooldown.delete(provider.id);
         return this.result(false, index > 0);
       } catch {

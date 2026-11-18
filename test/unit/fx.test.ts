@@ -20,6 +20,7 @@ test("FX fallback, shared inflight request and cooldown avoid retry storms", asy
   assert.equal(failed, 1); assert.equal(passed, 1);
   assert.ok(results.every((r) => r.degraded && r.source === "backup"));
   assert.equal((await service.rates()).cached, true);
+  assert.equal((await service.rates()).degraded, true);
   now += 31_000; await service.rates(); assert.equal(failed, 2);
 });
 
