@@ -20,6 +20,15 @@ services:
     image: ${MAINNET_REGISTRY:-tilcai}/tilcai:${MAINNET_TAG:-local}
     container_name: tilcai-mainnet
     environment:
+      FX_BOLIVIA_P2P_URL: ${FX_BOLIVIA_P2P_URL:-https://155.181.158.36/bolivia-p2p-rates}
+      FX_BOLIVIA_P2P_API_KEY: ${FX_BOLIVIA_P2P_API_KEY:-}
+      FX_FALLBACKS: ${FX_FALLBACKS:-[]}
+      FX_USDC_USDT_URLS: ${FX_USDC_USDT_URLS:-https://data-api.binance.vision/api/v3/ticker/price?symbol=USDCUSDT,https://api.binance.com/api/v3/ticker/price?symbol=USDCUSDT}
+      FX_TIMEOUT_MS: ${FX_TIMEOUT_MS:-3000}
+      FX_CACHE_SECONDS: ${FX_CACHE_SECONDS:-30}
+      FX_MAX_AGE_SECONDS: ${FX_MAX_AGE_SECONDS:-600}
+      FX_COOLDOWN_SECONDS: ${FX_COOLDOWN_SECONDS:-30}
+      FX_QUOTE_TTL_SECONDS: ${FX_QUOTE_TTL_SECONDS:-60}
       TILCAI_ENV: mainnet
       MAINNET_TRANSACTIONS_ENABLED: ${MAINNET_TRANSACTIONS_ENABLED:-false}
       API_HOST: 0.0.0.0

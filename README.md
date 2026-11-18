@@ -502,3 +502,11 @@ Core se instala desde GitHub Packages, versión exacta `@tilcai/core@0.1.0`, usa
 ## Credenciales de terceros
 
 [Guía de operación y actualización](docs/third-party-credentials.md) · [Decisión API keys/OAuth](docs/third-party-auth-plan.md). Las claves emitidas tienen entorno y vencimiento; la rotación es atómica y la introspección solo muestra la credencial propia.
+
+## Tipo de cambio BOB/USDC
+
+[Servicio FX](docs/exchange-rates.md): proveedores intercambiables, caché, vigencia y
+fallback sin tasa fija. `GET /v1/fx/rates` y `POST /v1/fx/quotes` requieren scope payments
+y funcionan en mainnet/testnet. Bolivia P2P USDT/BOB se cruza con spot USDC/USDT; son
+referencias indicativas. Configurar `FX_BOLIVIA_P2P_API_KEY` y, para redundancia de origen
+BOB, fuentes adicionales en `FX_FALLBACKS`.

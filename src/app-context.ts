@@ -44,8 +44,12 @@ import { AccountService } from "./modules/accounts/service.ts";
 import type { TenantAdmin, TenantId, TenantRegistry } from "./modules/tenants/ports.ts";
 import { SqliteTenantRegistry } from "./modules/tenants/registry.ts";
 
+import { createFxService } from "./modules/fx/providers.ts";
+import type { FxService } from "./modules/fx/service.ts";
+
 /** Composition root: the only place that knows concrete adapters. */
 export interface AppContext {
+  fx: FxService;
   env: Env;
   runtime: ReturnType<typeof activeConfig>;
   nets: NetworkRegistry;
@@ -313,6 +317,7 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
       : null;
   if (!qrMock && qrCollect && !webhookUrl) log.warn("QR_PUBLIC_URL / ATC_WEBHOOK_URL not set: ATC payments are only seen by polling verify");
   return {
+    fx: createFxService(env),
     env, runtime, nets, db, log, relayer, crosschain, vault, vaults, role, monitor, resources, forwarder, correlate: sqliteCorrelate(db), qrMock, qrCollect, qrWebhook, tenants,
     accounts,
     accountService,

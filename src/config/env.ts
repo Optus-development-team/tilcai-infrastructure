@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { z } from "zod";
+import { fallbackConfig, httpsUrl } from "../modules/fx/providers.ts";
 
 /** Process configuration. Validated once at startup; secrets are never logged. */
 const csv = z
@@ -21,6 +22,20 @@ const schema = z.object({
   /** Second, explicit switch: a mainnet process is read-only (quotes, status) until this is true. */
   MAINNET_TRANSACTIONS_ENABLED: flag,
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+
+  // FX market data is shared by mainnet and testnet, credentials stay server-side.
+  FX_BOLIVIA_P2P_URL: httpsUrl.default("https://155.181.158.36/bolivia-p2p-rates"),
+  FX_BOLIVIA_P2P_API_KEY: z.string().default(""),
+  FX_USDC_USDT_URLS: csv.pipe(z.array(httpsUrl).min(1).max(3)).prefault("https://data-api.binance.vision/api/v3/ticker/price?symbol=USDCUSDT,https://api.binance.com/api/v3/ticker/price?symbol=USDCUSDT"),
+  FX_FALLBACKS: z.string().default("[]").transform((s, ctx) => {
+    try { return fallbackConfig.parse(JSON.parse(s)); }
+    catch { ctx.addIssue({ code: "custom", message: "invalid FX fallback configuration" }); return z.NEVER; }
+  }),
+  FX_TIMEOUT_MS: z.coerce.number().int().min(100).max(10000).default(3000),
+  FX_CACHE_SECONDS: z.coerce.number().int().min(15).max(300).default(30),
+  FX_MAX_AGE_SECONDS: z.coerce.number().int().min(60).max(1800).default(600),
+  FX_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(600).default(30),
+  FX_QUOTE_TTL_SECONDS: z.coerce.number().int().min(15).max(300).default(60),
 
   API_HOST: z.string().default("127.0.0.1"),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(8787),

@@ -5077,3 +5077,17 @@ npm test
 ```
 
 El bloque de Core valida la base; sus pruebas N-15 aún deben añadirse.
+
+## 2026-11-18T22:30:02.194542+00:00 · SaulChoque · Codex
+
+- **Sesión:** n/d
+- **Rama:** main
+- **Repositorios:** tilcai-infrastructure, optipagos-backend y documentation
+
+### Prompt
+
+> genial, implementa 'https://155.181.158.36/bolivia-p2p-rates' para obtener el tipo de cambio del momento, implementa un servicio de tal forma que esta api y demas a futuro trabajen en conjunto con otras apis de tipo de cambio para tener redundancia, luego modifica tilcai para usar este nuevo servicio para obtener la cotizacion en lugar de uno hardcodeado (para mainnet y testnet), sube los cambios a main y una vez deployada en la instancia remota verifica que este funcionando
+
+### Salida
+
+Servicio FX implementado con proveedores intercambiables, fallback, caché, vigencia, aritmética BigInt y rutas autenticadas mainnet/testnet. Bolivia P2P cotiza USDT; se cruza con USDC/USDT dinámico. El tipo 11.92 se localizó en Optipagos. Lint, typecheck y 321 pruebas pasaron. Publicación y verificación remota se registran tras su ejecución. No se configura una segunda fuente BOB ni se habilitan compras mainnet.

@@ -1,3 +1,4 @@
+import { registerFxRoutes } from "../../modules/fx/routes.ts";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../app-context.ts";
@@ -169,6 +170,7 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
   });
 
   registerReadinessRoutes(app, ctx, opts.worker);
+  registerFxRoutes(app, ctx.fx, ctx.env.TILCAI_ENV);
 
   app.get("/v1/auth/context", async (req, reply) => {
     const caller = callers.get(req)!;
