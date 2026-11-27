@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { VersionedTransaction } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { RelayerClient } from '../../../src/modules/relayer/client.ts';
-import { prepareIssuance } from '../src/issuance.ts';
-import { OpenZeppelinSolanaSponsor } from '../src/relayer.ts';
-import { submitPreparedIssuance, reconcileIssuance, type SubmissionEvidence, type SubmissionJournal } from '../src/submission.ts';
+import { prepareIssuance } from '../../../src/modules/accounts/solana/issuance.ts';
+import { OpenZeppelinSolanaSponsor } from '../../../src/modules/accounts/solana/relayer.ts';
+import { submitPreparedIssuance, reconcileIssuance, type SubmissionEvidence, type SubmissionJournal } from '../../../src/modules/accounts/solana/submission.ts';
 import { fixture, publicKey } from './fixtures.ts';
 
 function flow() {

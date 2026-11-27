@@ -454,4 +454,21 @@ WHEN NEW.tenant_id IS NOT OLD.tenant_id OR NEW.network IS NOT OLD.network
 BEGIN SELECT RAISE(ABORT, 'smart_accounts identity is immutable'); END;
 `,
   },
+  {
+    id: 11,
+    sql: `
+CREATE TABLE solana_issuances (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  external_ref TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  create_key TEXT NOT NULL UNIQUE,
+  input_json TEXT NOT NULL,
+  prepared_json TEXT NOT NULL,
+  evidence_json TEXT,
+  UNIQUE(tenant_id, external_ref),
+  UNIQUE(tenant_id, idempotency_key)
+);
+`,
+  },
 ];

@@ -2,7 +2,7 @@ import { Keypair, PublicKey, type AccountInfo } from '@solana/web3.js';
 import { AccountLayout, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import * as squads from '@sqds/multisig';
 import { SOLANA_DEVNET } from 'tilcai-core/experimental/solana';
-import { deriveIdentity, type IssuanceInput } from '../src/issuance.ts';
+import { deriveIdentity, type IssuanceInput } from '../../../src/modules/accounts/solana/issuance.ts';
 
 export const publicKey = () => Keypair.generate().publicKey;
 const info = (data: Buffer, owner = squads.PROGRAM_ID, executable = false): AccountInfo<Buffer> => ({ data, owner, executable, lamports: 1, rentEpoch: 0 });

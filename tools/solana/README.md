@@ -1,8 +1,7 @@
 # Solana SCA qualification (experimental)
 
-This private tool is the first executable part of SOL-02. It is not registered as a production
-`AccountDeployer` or an HTTP route. The backend continues issuing on its existing networks.
-Squads v4 remains a candidate, not an approved production account implementation.
+The tool qualifies the Devnet issuance adapters shared by the backend pilot. The gated HTTP
+workflow is documented in [the Willfolks pilot guide](../../docs/solana-willfolks-pilot.md).
 
 ## Reproduce locally
 

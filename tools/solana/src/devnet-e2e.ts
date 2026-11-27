@@ -4,10 +4,10 @@ import { resolve, dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Connection, Keypair } from '@solana/web3.js';
 import { RelayerClient } from '../../../src/modules/relayer/client.ts';
-import { OpenZeppelinSolanaSponsor } from './relayer.ts';
+import { OpenZeppelinSolanaSponsor } from '../../../src/modules/accounts/solana/relayer.ts';
 import { SOLANA_DEVNET } from 'tilcai-core/experimental/solana';
-import { prepareIssuance } from './issuance.ts';
-import { reconcileIssuance, submitPreparedIssuance, type SubmissionEvidence, type SubmissionJournal } from './submission.ts';
+import { prepareIssuance } from '../../../src/modules/accounts/solana/issuance.ts';
+import { reconcileIssuance, submitPreparedIssuance, type SubmissionEvidence, type SubmissionJournal } from '../../../src/modules/accounts/solana/submission.ts';
 
 const rpc = new Connection('https://api.devnet.solana.com', {
   commitment: 'finalized', disableRetryOnRateLimit: true,

@@ -5203,3 +5203,18 @@ Implementados contratos Solana experimentales, identidad case-sensitive, cliente
 ### Salida
 
 Implementados contratos Solana experimentales, identidad case-sensitive, cliente del fork y herramienta Devnet con journal y reconciliación. SCA + ATA FINALIZED mediante SaulChoque/openzeppelin-relayer 2226ebc2, evidencia devnet-issuance-1795759708225.json. Pasan 461 pruebas. Plan e implementación documentados en Notion. Provider HTTP, grants, rampa, x402 y CCTP siguen pendientes. Preparados commits main y rollout del API; la verificación final se registra después del despliegue.
+
+## 2026-11-27T06:28:02.365156+00:00 · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d
+- **Rama:** main
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> genial, continua con los siguientes pasos para poder usar solana via la api publica de tilcai, rampa BOB USDC y x402
+> considera que la version en solana de willfolks para la hackathon de dev3pack usara tilcai para estos servicios
+
+### Salida
+
+Se implementó el piloto de emisión Solana Devnet autenticado por tenant. La prueba del API finalizó SCA + ATA mediante el fork y comprobó firmas e idempotencia. La rampa expone una estimación indicativa BOB→USDC con destino ATA. El plugin x402 activo no anuncia Solana. Pendientes el acceso privado persistente al relayer desde producción, la habilitación del tenant Willfolks, el cobro y payout de rampa, y un facilitador SVM exact v2. Contrato y evidencia en docs/solana-willfolks-pilot.md y Notion Dev Docs.

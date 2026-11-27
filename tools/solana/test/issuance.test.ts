@@ -4,7 +4,7 @@ import { TransactionMessage, VersionedTransaction } from '@solana/web3.js';
 import { ASSOCIATED_TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import * as squads from '@sqds/multisig';
 import { SOLANA_MAINNET } from 'tilcai-core/experimental/solana';
-import { inspectIssuance, prepareIssuance } from '../src/issuance.ts';
+import { inspectIssuance, prepareIssuance } from '../../../src/modules/accounts/solana/issuance.ts';
 
 import { fixture, publicKey } from './fixtures.ts';
 

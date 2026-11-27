@@ -1,7 +1,7 @@
 import { VersionedTransaction } from '@solana/web3.js';
 import bs58 from 'bs58';
-import { parseSolanaAddress, parseSolanaSignature } from 'tilcai-core/experimental/solana';
-import type { RelayerClient } from '../../../src/modules/relayer/client.ts';
+import { parseSolanaAddress, parseSolanaSignature } from './identity.ts';
+import type { RelayerClient } from '../../relayer/client.ts';
 
 /** Source contract inspected at this SHA; the deployed binary still requires a separate integration check. */
 export const RELAYER_FORK_CONTRACT_SHA = 'd8da9d247b05ec9586f296902821d1cceb390516';
@@ -26,7 +26,7 @@ export class OpenZeppelinSolanaSponsor implements SolanaSponsor {
         !Number.isSafeInteger(policies?.max_signatures) || Number(policies?.max_signatures) < 2 || Number(policies?.max_signatures) > 2) {
       throw new Error('Relayer must be active Solana Devnet, sponsor SOL, and declare bounded fees and two signatures');
     }
-    return parseSolanaAddress(relayer.address);
+    return parseSolanaAddress(String(relayer.address ?? ''));
   }
   async sign(encoded: string): Promise<{ transaction: string; signature: string }> {
     const address = await this.address();

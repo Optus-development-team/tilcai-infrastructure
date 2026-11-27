@@ -522,3 +522,5 @@ La migración 10 conserva las cuentas existentes y distingue direcciones no EVM 
 Debe aplicarse mediante el mecanismo normal de migraciones y el procedimiento de respaldo previo
 de cada despliegue. La emisión productiva Solana,
 sesiones, rampa, x402 y CCTP desde SCA siguen pendientes del gate de compatibilidad.
+
+[API Solana Devnet para el piloto Willfolks](docs/solana-willfolks-pilot.md) · firma de wallet, emisión mediante el fork y estimación BOB→USDC.

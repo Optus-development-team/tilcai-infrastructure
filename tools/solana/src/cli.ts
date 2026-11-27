@@ -1,6 +1,6 @@
 import { Connection } from '@solana/web3.js';
 import { SOLANA_DEVNET } from 'tilcai-core/experimental/solana';
-import { prepareIssuance } from './issuance.ts';
+import { prepareIssuance } from '../../../src/modules/accounts/solana/issuance.ts';
 
 const [owner, createKey, sponsor, maxCreationFeeLamports] = process.argv.slice(2);
 if (!owner || !createKey || !sponsor || maxCreationFeeLamports === undefined || process.argv.length !== 6) {

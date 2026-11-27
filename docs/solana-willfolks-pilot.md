@@ -1,0 +1,57 @@
+# TilcAI Solana Devnet para Willfolks
+
+La edición Solana de Willfolks para Dev3pack es el primer consumidor previsto. El piloto usa una
+cuenta Squads v4 controlada por la wallet del usuario y una cuenta asociada de USDC para depósitos.
+
+## Integración desde Willfolks
+
+El servidor de Willfolks guarda el Bearer de TilcAI y llama a la API con scopes
+`accounts:read`, `accounts:write` y `payments`. La app móvil conserva las claves de sus
+usuarios. Cada usuario usa una referencia estable en el tenant Willfolks.
+
+1. Consultar `GET /v1/solana/capabilities`. Mostrar compra y cobro según las capacidades anunciadas.
+2. Generar una clave Ed25519 de creación por emisión. Llamar a `POST /v1/accounts/solana/issuances`,
+   con `Idempotency-Key` y JSON `{ "externalRef": "...", "owner": "...", "createKey": "..." }`.
+   Las dos claves públicas van en base58. La respuesta incluye ID, settings PDA, vault PDA,
+   ATA USDC, bytes base64 de la transacción legacy, mensaje de aprobación base64 y altura límite.
+   Conservar la clave de creación localmente hasta terminar. Una preparación vencida sin intento
+   de envío se renueva al repetir el POST con los mismos datos.
+3. Firmar los bytes de `ownerMessage` con la wallet dueña usando `signMessage`. Firmar la transacción
+   devuelta con la clave de creación, conservando vacío el slot de firma del sponsor. Enviar
+   `{ "transaction": "<transacción firmada en base64>", "ownerSignature": "<firma en base64>" }`
+   a `POST /v1/accounts/solana/issuances/:id/submit`. TilcAI conserva la referencia pública antes
+   de enviar por el fork y cobra una unidad de cuota del tenant por intento admitido.
+4. Consultar `GET /v1/accounts/solana/issuances/:id`. Para `SUBMITTING`, `SUBMITTED` o
+   `UNCERTAIN`, llamar a `POST /v1/accounts/solana/issuances/:id/reconcile` con espera progresiva.
+   La reconciliación comprueba el recibo finalizado y la identidad onchain. Tratar `FAILED` como
+   terminal. Mostrar el ATA para depósitos al llegar a `FINALIZED`. Estas emisiones tienen su
+   propio recurso debido al ciclo de firmas diferente de las cuentas EVM y Stellar.
+5. Con una emisión finalizada, enviar `{ "issuanceId": "...", "amountBob": "20.00" }` a
+   `POST /v1/solana/ramp/preview`. Devuelve una estimación del servicio FX vigente en USDC,
+   con fuente, vencimiento, mint y ATA de destino. `collectionAvailable` permanece en false.
+   La referencia de FX es indicativa. La orden firme, la reserva, el QR BOB, la verificación
+   bancaria y el payout conciliado son necesarios para activar la compra.
+
+## Habilitación
+
+Configurar `SOLANA_DEVNET_PILOT_TENANT`, `SOLANA_DEVNET_RPC_URL`,
+`SOLANA_DEVNET_RELAYER_URL`, `SOLANA_DEVNET_RELAYER_API_KEY` y
+`SOLANA_DEVNET_RELAYER_ID` en el entorno testnet. Usar transporte privado o HTTPS hasta
+el fork. `SOLANA_DEVNET_X402_PLUGIN_ID` activa la comprobación de `/supported`.
+El tenant del piloto requiere cuota de cuentas y credencial con los scopes anteriores.
+La configuración de emisión pública requiere un camino estable entre el API y el relayer.
+
+El plugin x402 actual de BMS (ID `x402`) responde 200 en `/supported` y anuncia redes EVM
+y Stellar. Para habilitar x402 falta un facilitador SVM exact v2 que use el fork para patrocinio
+y envío, y validar verify y settle de una transferencia CPI originada en Squads. El API muestra
+por separado si el plugin anuncia SVM y si el servicio ha sido habilitado.
+
+## Evidencia
+
+La prueba del servidor Fastify con autenticación real, RPC Devnet y fork BMS devolvió la
+misma emisión al repetir la preparación, rechazó una firma inválida y finalizó la transacción
+`45z2P45hzEyCJfUJVCCm3MBZH1u4rsvMQ4nbsVpCbBLXoMQDVPU6iZh1AhhsdJyTz1zFGUt199Jy1EjVHwjPFVyR`.
+El ATA emitido fue `EmGMDTdK12hugjijx8AXW9pFC7rG7PWk5EAbpcJqAY1E`. El saldo USDC sigue fuera
+del alcance de esta prueba. Para repetir con una fixture desechable, ejecutar desde el backend
+`node --import tsx tools/solana/src/api-devnet-smoke.ts --send-devnet` con la URL y clave del fork
+en el entorno. La prueba gasta SOL de Devnet del sponsor.

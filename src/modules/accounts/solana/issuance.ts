@@ -1,8 +1,8 @@
-/** Devnet-only qualification adapter. No signer, broadcast or production registration. */
+/** Builds and inspects Devnet Squads accounts. */
 import { PublicKey, TransactionMessage, VersionedTransaction, type Connection, type AccountInfo } from '@solana/web3.js';
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID, unpackAccount } from '@solana/spl-token';
 import * as squads from '@sqds/multisig';
-import { SOLANA_DEVNET, SOLANA_NETWORKS, parseSolanaAddress, type SolanaSmartAccountIdentity } from 'tilcai-core/experimental/solana';
+import { SOLANA_DEVNET, DEVNET_USDC, parseSolanaAddress } from './identity.ts';
 
 type Reader = Pick<Connection, 'getGenesisHash' | 'getAccountInfo' | 'getMultipleAccountsInfo' | 'getLatestBlockhash'>;
 export interface IssuanceInput {
@@ -25,11 +25,11 @@ function inputs(input: IssuanceInput) {
   return { owner, createKey, sponsor };
 }
 
-export function deriveIdentity(input: IssuanceInput): SolanaSmartAccountIdentity {
+export function deriveIdentity(input: IssuanceInput) {
   const { owner, createKey } = inputs(input);
   const [settings] = squads.getMultisigPda({ createKey });
   const [vault] = squads.getVaultPda({ multisigPda: settings, index: 0 });
-  const mint = key(SOLANA_NETWORKS[SOLANA_DEVNET].usdcMint);
+  const mint = key(DEVNET_USDC);
   const ata = getAssociatedTokenAddressSync(mint, vault, true);
   return Object.freeze({
     network: SOLANA_DEVNET, provider: 'squads-v4', programId: parseSolanaAddress(squads.PROGRAM_ADDRESS),
@@ -111,6 +111,5 @@ export async function prepareIssuance(rpc: Reader, input: IssuanceInput) {
     transaction: Buffer.from(transaction.serialize()).toString('base64'),
     requiredSigners: message.staticAccountKeys.slice(0, message.header.numRequiredSignatures).map(k => k.toBase58()),
     ...lifetime, creationFeeLamports,
-    limitations: ['Owner-approved account only', 'Session TTL/revocation not qualified', 'x402/CCTP from SCA not qualified', 'No issuance persistence or HTTP registration'],
   };
 }

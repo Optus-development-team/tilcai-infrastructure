@@ -18,6 +18,13 @@ const stellarContract = z.string().regex(/^C[A-Z2-7]{55}$/).or(z.literal("")).de
 const stellarAccount = z.string().regex(/^G[A-Z2-7]{55}$/).or(z.literal("")).default("");
 
 const schema = z.object({
+  SOLANA_DEVNET_RPC_URL: z.url().optional(),
+  SOLANA_DEVNET_RELAYER_ID: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(),
+  SOLANA_DEVNET_RELAYER_URL: z.url().optional(),
+  SOLANA_DEVNET_RELAYER_API_KEY: z.string().min(1).optional(),
+  SOLANA_DEVNET_PILOT_TENANT: z.string().min(1).optional(),
+  SOLANA_DEVNET_X402_PLUGIN_ID: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(),
+
   TILCAI_ENV: z.enum(["testnet", "mainnet"]).default("testnet"),
   /** Second, explicit switch: a mainnet process is read-only (quotes, status) until this is true. */
   MAINNET_TRANSACTIONS_ENABLED: flag,

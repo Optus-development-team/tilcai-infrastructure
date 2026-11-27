@@ -1,7 +1,7 @@
 /** External signatures + durable public journal. No private key or automatic re-submission. */
 import { VersionedTransaction, type Connection } from '@solana/web3.js';
 import bs58 from 'bs58';
-import { parseSolanaSignature } from 'tilcai-core/experimental/solana';
+import { parseSolanaSignature } from './identity.ts';
 import { inspectIssuance, type IssuanceInput, type prepareIssuance } from './issuance.ts';
 import type { SolanaSponsor } from './relayer.ts';
 

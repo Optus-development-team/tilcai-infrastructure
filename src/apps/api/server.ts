@@ -9,6 +9,7 @@ import { PAYMENT_MODES, paymentStateOf } from "../../modules/crosschain/domain.t
 import { challengeBase64Url, encodeWebAuthnSignature, fromBase64Url, PasskeyFormatError } from "../../modules/accounts/evm/passkey.ts";
 import { LEGACY_TENANT_ID, TENANT_SCOPES, type TenantApiKeyInfo, type TenantId, type TenantScope } from "../../modules/tenants/ports.ts";
 import type { Hex } from "../../shared/hex.ts";
+import { registerSolanaRoutes } from "./solana-routes.ts";
 import { registerAccountRoutes } from "./accounts-routes.ts";
 import type { VaultDisbursement } from "../../modules/vault/domain.ts";
 import type { VaultDisbursementService } from "../../modules/vault/service.ts";
@@ -195,6 +196,7 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
   }
 
   registerAccountRoutes(app, ctx, { tenantOf, idemKey, send });
+  registerSolanaRoutes(app, ctx, { tenantOf, idemKey, send });
 
   app.get("/v1/routes", async (_req, reply) =>
     send(reply, 200, {
