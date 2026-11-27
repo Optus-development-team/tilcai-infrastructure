@@ -5091,3 +5091,115 @@ El bloque de Core valida la base; sus pruebas N-15 aún deben añadirse.
 ### Salida
 
 Servicio FX implementado con proveedores intercambiables, fallback, caché, vigencia, aritmética BigInt y rutas autenticadas mainnet/testnet. Bolivia P2P cotiza USDT; se cruza con USDC/USDT dinámico. El tipo 11.92 se localizó en Optipagos. Lint, typecheck y 321 pruebas pasaron. Publicación y verificación remota se registran tras su ejecución. No se configura una segunda fuente BOB ni se habilitan compras mainnet.
+
+## 2026-11-27T06:14:35.995590+00:00 · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d; registro consolidado tras recuperar contexto; hora original del prompt no expuesta.
+- **Rama:** main
+- **Repositorios:** tilcai-core, tilcai-infrastructure y documentation
+
+### Prompt
+
+> genial, comienza con la implementacion
+
+### Salida
+
+Implementados contratos Solana experimentales, identidad case-sensitive, cliente del fork y herramienta Devnet con journal y reconciliación. SCA + ATA FINALIZED mediante SaulChoque/openzeppelin-relayer 2226ebc2, evidencia devnet-issuance-1795759708225.json. Pasan 461 pruebas. Plan e implementación documentados en Notion. Provider HTTP, grants, rampa, x402 y CCTP siguen pendientes. Preparados commits main y rollout del API; la verificación final se registra después del despliegue.
+
+## 2026-11-27T06:14:35.995590+00:00 · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d; registro consolidado tras recuperar contexto; hora original del prompt no expuesta.
+- **Rama:** main
+- **Repositorios:** tilcai-core, tilcai-infrastructure y documentation
+
+### Prompt
+
+> estas usando el relayer de openzeppelin forkeado?
+
+### Salida
+
+Implementados contratos Solana experimentales, identidad case-sensitive, cliente del fork y herramienta Devnet con journal y reconciliación. SCA + ATA FINALIZED mediante SaulChoque/openzeppelin-relayer 2226ebc2, evidencia devnet-issuance-1795759708225.json. Pasan 461 pruebas. Plan e implementación documentados en Notion. Provider HTTP, grants, rampa, x402 y CCTP siguen pendientes. Preparados commits main y rollout del API; la verificación final se registra después del despliegue.
+
+## 2026-11-27T06:14:35.995590+00:00 · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d; registro consolidado tras recuperar contexto; hora original del prompt no expuesta.
+- **Rama:** main
+- **Repositorios:** tilcai-core, tilcai-infrastructure y documentation
+
+### Prompt
+
+> recuerda usar el relayer
+
+### Salida
+
+Implementados contratos Solana experimentales, identidad case-sensitive, cliente del fork y herramienta Devnet con journal y reconciliación. SCA + ATA FINALIZED mediante SaulChoque/openzeppelin-relayer 2226ebc2, evidencia devnet-issuance-1795759708225.json. Pasan 461 pruebas. Plan e implementación documentados en Notion. Provider HTTP, grants, rampa, x402 y CCTP siguen pendientes. Preparados commits main y rollout del API; la verificación final se registra después del despliegue.
+
+## 2026-11-27T06:14:35.995590+00:00 · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d; registro consolidado tras recuperar contexto; hora original del prompt no expuesta.
+- **Rama:** main
+- **Repositorios:** tilcai-core, tilcai-infrastructure y documentation
+
+### Prompt
+
+> reinicia el relayer local y usa los datos del relayer
+
+### Salida
+
+Implementados contratos Solana experimentales, identidad case-sensitive, cliente del fork y herramienta Devnet con journal y reconciliación. SCA + ATA FINALIZED mediante SaulChoque/openzeppelin-relayer 2226ebc2, evidencia devnet-issuance-1795759708225.json. Pasan 461 pruebas. Plan e implementación documentados en Notion. Provider HTTP, grants, rampa, x402 y CCTP siguen pendientes. Preparados commits main y rollout del API; la verificación final se registra después del despliegue.
+
+## 2026-11-27T06:14:35.995590+00:00 · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d; registro consolidado tras recuperar contexto; hora original del prompt no expuesta.
+- **Rama:** main
+- **Repositorios:** tilcai-core, tilcai-infrastructure y documentation
+
+### Prompt
+
+> si no es posible conectate a ssh saul-bms y usa su relayer, actualiza su repositorio y recontruye la imagen de docker de ser necesario
+
+### Salida
+
+Implementados contratos Solana experimentales, identidad case-sensitive, cliente del fork y herramienta Devnet con journal y reconciliación. SCA + ATA FINALIZED mediante SaulChoque/openzeppelin-relayer 2226ebc2, evidencia devnet-issuance-1795759708225.json. Pasan 461 pruebas. Plan e implementación documentados en Notion. Provider HTTP, grants, rampa, x402 y CCTP siguen pendientes. Preparados commits main y rollout del API; la verificación final se registra después del despliegue.
+
+## 2026-11-27T06:14:35.995590+00:00 · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d; registro consolidado tras recuperar contexto; hora original del prompt no expuesta.
+- **Rama:** main
+- **Repositorios:** tilcai-core, tilcai-infrastructure y documentation
+
+### Prompt
+
+> el relayer encontrado es el  que corresponde a mi fork?
+
+### Salida
+
+Implementados contratos Solana experimentales, identidad case-sensitive, cliente del fork y herramienta Devnet con journal y reconciliación. SCA + ATA FINALIZED mediante SaulChoque/openzeppelin-relayer 2226ebc2, evidencia devnet-issuance-1795759708225.json. Pasan 461 pruebas. Plan e implementación documentados en Notion. Provider HTTP, grants, rampa, x402 y CCTP siguen pendientes. Preparados commits main y rollout del API; la verificación final se registra después del despliegue.
+
+## 2026-11-27T06:14:35.995590+00:00 · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d; registro consolidado tras recuperar contexto; hora original del prompt no expuesta.
+- **Rama:** main
+- **Repositorios:** tilcai-core, tilcai-infrastructure y documentation
+
+### Prompt
+
+> una vez terminado tus cambios para solana haz push a main y verifica que los cambios se reflejen en produccion ssh saul-tilcai-lor
+
+### Salida
+
+Implementados contratos Solana experimentales, identidad case-sensitive, cliente del fork y herramienta Devnet con journal y reconciliación. SCA + ATA FINALIZED mediante SaulChoque/openzeppelin-relayer 2226ebc2, evidencia devnet-issuance-1795759708225.json. Pasan 461 pruebas. Plan e implementación documentados en Notion. Provider HTTP, grants, rampa, x402 y CCTP siguen pendientes. Preparados commits main y rollout del API; la verificación final se registra después del despliegue.
+
+## 2026-11-27T06:14:35.995590+00:00 · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d; registro consolidado tras recuperar contexto; hora original del prompt no expuesta.
+- **Rama:** main
+- **Repositorios:** tilcai-core, tilcai-infrastructure y documentation
+
+### Prompt
+
+> listo
+
+### Salida
+
+Implementados contratos Solana experimentales, identidad case-sensitive, cliente del fork y herramienta Devnet con journal y reconciliación. SCA + ATA FINALIZED mediante SaulChoque/openzeppelin-relayer 2226ebc2, evidencia devnet-issuance-1795759708225.json. Pasan 461 pruebas. Plan e implementación documentados en Notion. Provider HTTP, grants, rampa, x402 y CCTP siguen pendientes. Preparados commits main y rollout del API; la verificación final se registra después del despliegue.

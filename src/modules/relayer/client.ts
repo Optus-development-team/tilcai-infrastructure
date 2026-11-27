@@ -26,6 +26,18 @@ export interface StellarTxResponse {
   transaction_result_xdr?: string | null;
 }
 
+/** Fork REST Solana contract: distinct signature/transaction fields, not EVM/Stellar hashes. */
+export interface SolanaTxResponse {
+  id: string;
+  signature?: string;
+  status: string;
+  status_reason?: string;
+  transaction: string;
+  created_at: string;
+  sent_at?: string;
+  confirmed_at?: string;
+}
+
 export type ScValJson =
   | { u32: number }
   | { i128: { hi: string; lo: string } }
@@ -81,6 +93,20 @@ export class RelayerClient {
   /** EVM relayer: the relayer account is the sender and pays the gas. */
   async sendEvmTransaction(relayerId: string, body: { to: string; data: string; value?: number; speed?: "fast" | "fastest" | "average" | "safeLow"; gas_limit?: number }): Promise<StellarTxResponse> {
     return this.unwrap(await this.request("POST", `/api/v1/relayers/${encodeURIComponent(relayerId)}/transactions`, { value: 0, speed: "fast", ...body }));
+  }
+
+  /** Adds the relayer fee-payer signature without broadcasting. External signatures must already be present. */
+  async signSolanaTransaction(relayerId: string, transaction: string): Promise<{ transaction: string; signature: string }> {
+    return this.unwrap(await this.request("POST", `/api/v1/relayers/${encodeURIComponent(relayerId)}/sign-transaction`, { transaction }));
+  }
+
+  /** Relayer signs/queues/broadcasts a prebuilt legacy transaction; no caller-side RPC send. */
+  async sendSolanaTransaction(relayerId: string, body: { transaction: string; valid_until?: string }): Promise<SolanaTxResponse> {
+    return this.unwrap(await this.request("POST", `/api/v1/relayers/${encodeURIComponent(relayerId)}/transactions`, body));
+  }
+
+  async getSolanaTransaction(relayerId: string, txId: string): Promise<SolanaTxResponse> {
+    return this.unwrap(await this.request("GET", `/api/v1/relayers/${encodeURIComponent(relayerId)}/transactions/${encodeURIComponent(txId)}`));
   }
 
   async getTransaction(relayerId: string, txId: string): Promise<StellarTxResponse> {

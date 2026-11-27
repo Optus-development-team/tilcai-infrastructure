@@ -1,0 +1,13 @@
+{
+  "checkedAt": "2026-11-27T05:14:46.170Z",
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+  "rpc": "https://api.devnet.solana.com",
+  "provider": "squads-v4",
+  "sdkVersion": "2.1.4",
+  "state": "ABSENT",
+  "creationFeeLamports": "0",
+  "requiredSignerCount": 2,
+  "unsignedTransactionBuilt": true,
+  "broadcast": false,
+  "limitations": ["No deployment", "No simulation", "No funds", "No x402 or CCTP qualification"]
+}

@@ -140,7 +140,10 @@ export class SqliteSmartAccountRepository implements SmartAccountRepository {
   }
 
   async findByAddress(network: AccountNetwork, address: string) {
-    return this.one("SELECT * FROM smart_accounts WHERE network = ? AND lower(address) = lower(?)", network, address);
+    // Hex EVM addresses are case-insensitive. Base58/PDA identities must retain their case.
+    return network.startsWith("eip155:")
+      ? this.one("SELECT * FROM smart_accounts WHERE network = ? AND lower(address) = lower(?)", network, address)
+      : this.one("SELECT * FROM smart_accounts WHERE network = ? AND address = ?", network, address);
   }
 
   async listDue(nowIso: string, limit: number) {
@@ -157,7 +160,10 @@ export class SqliteSmartAccountRepository implements SmartAccountRepository {
       if (cur.version !== expectedVersion) throw new StaleVersionError();
       if (cur.tenant_id !== next.tenantId) throw new IdentityChangeError("tenantId");
       if (cur.network !== next.network) throw new IdentityChangeError("network");
-      if (String(cur.address).toLowerCase() !== next.address.toLowerCase()) throw new IdentityChangeError("address");
+      const sameAddress = next.network.startsWith("eip155:")
+        ? String(cur.address).toLowerCase() === next.address.toLowerCase()
+        : cur.address === next.address;
+      if (!sameAddress) throw new IdentityChangeError("address");
       if (cur.external_ref !== next.externalRef) throw new IdentityChangeError("externalRef");
       if (canonical(JSON.parse(cur.owner_json)) !== canonical(next.owner)) throw new IdentityChangeError("owner");
       if (next.state !== cur.state) {

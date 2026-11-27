@@ -25,6 +25,8 @@
     "tenant": "tsx src/apps/cli/tenant.ts",
     "test": "tsx --test \"test/unit/**/*.test.ts\"",
     "test:integration": "tsx --test \"test/integration/**/*.test.ts\"",
+    "test:solana": "npm --prefix tools/solana test",
+    "typecheck:solana": "npm --prefix tools/solana run typecheck",
     "typecheck": "tsc -p .",
     "lint": "eslint src test"
   },

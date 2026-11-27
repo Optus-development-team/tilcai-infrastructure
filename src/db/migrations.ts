@@ -437,4 +437,21 @@ BEGIN SELECT RAISE(ABORT, 'tenant_key_events is insert-only'); END;
 ALTER TABLE monitor_sinks ADD COLUMN gap_json TEXT;
 `,
   },
+  {
+    // Base58 is case-sensitive. Keep the existing EVM identity rule, without folding future Solana accounts.
+    id: 10,
+    sql: `
+DROP INDEX ux_accounts_address;
+CREATE UNIQUE INDEX ux_accounts_address ON smart_accounts(
+  network, CASE WHEN network LIKE 'eip155:%' THEN lower(address) ELSE address END
+);
+DROP TRIGGER trg_accounts_identity;
+CREATE TRIGGER trg_accounts_identity BEFORE UPDATE ON smart_accounts
+WHEN NEW.tenant_id IS NOT OLD.tenant_id OR NEW.network IS NOT OLD.network
+  OR NEW.external_ref IS NOT OLD.external_ref
+  OR (CASE WHEN OLD.network LIKE 'eip155:%' THEN lower(NEW.address) IS NOT lower(OLD.address)
+           ELSE NEW.address IS NOT OLD.address END)
+BEGIN SELECT RAISE(ABORT, 'smart_accounts identity is immutable'); END;
+`,
+  },
 ];

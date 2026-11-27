@@ -510,3 +510,15 @@ fallback sin tasa fija. `GET /v1/fx/rates` y `POST /v1/fx/quotes` requieren scop
 y funcionan en mainnet/testnet. Bolivia P2P USDT/BOB se cruza con spot USDC/USDT; son
 referencias indicativas. Configurar `FX_BOLIVIA_P2P_API_KEY` y, para redundancia de origen
 BOB, fuentes adicionales en `FX_FALLBACKS`.
+## Inicio de integración Solana (experimental)
+
+El primer incremento emitió una SCA Squads + ATA USDC Devnet mediante el fork OpenZeppelin,
+con evidencia finalizada, sin habilitar nuevas rutas HTTP. [Herramienta y pasos reproducibles](tools/solana/README.md).
+Con el core hermano compilado y dependencias de la herramienta instaladas, ejecutar
+`npm run typecheck:solana` y `npm run test:solana`. Las suites normales conservan su comando `npm test`.
+
+La migración 10 conserva las cuentas existentes y distingue direcciones no EVM por mayúsculas:
+índice único, lookup e identidad inmutable. EVM conserva comparación sin distinguir mayúsculas.
+Debe aplicarse mediante el mecanismo normal de migraciones y el procedimiento de respaldo previo
+de cada despliegue. La emisión productiva Solana,
+sesiones, rampa, x402 y CCTP desde SCA siguen pendientes del gate de compatibilidad.

@@ -1,0 +1,34 @@
+{
+  "checkedAt": "2026-11-27T06:08:31.709Z",
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+  "rpc": "https://api.devnet.solana.com",
+  "input": {
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "owner": "9678Exce24iMwjR3rqbpabNAHAPGvHJRRw8boGsmmUkR",
+    "createKey": "8R3AdD2AYtRdJij7GkVqgwenRhtZ1EevcSJc496tVBpW",
+    "sponsor": "CbqMc7znZj8V74GLQ4GSZcj98buECZArNv4ytZbHKEGM",
+    "maxCreationFeeLamports": "1000000"
+  },
+  "relayerId": "solana-devnet-relayer",
+  "state": "FINALIZED",
+  "submission": {
+    "state": "FINALIZED",
+    "signature": "23B2VzumJH54CWTkSsj5AwXLcKL7nfQbai194ATS66VLMPtmaMLfXKtVQqimHmGuubJsWnoZTnjPQShKGEYHFQx7",
+    "identity": {
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "provider": "squads-v4",
+      "programId": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "createKey": "8R3AdD2AYtRdJij7GkVqgwenRhtZ1EevcSJc496tVBpW",
+      "owner": "9678Exce24iMwjR3rqbpabNAHAPGvHJRRw8boGsmmUkR",
+      "settingsAddress": "H5sJWV214LTsZh5BRaLVbnbTTdrG4eCRyPk5MxnJoJnS",
+      "vaultAddress": "CtDfWxPk4LBxFvGTgW1bc9pcTHi8t2CtNiY3vuuCZEqR",
+      "usdcTokenAccount": "DXZeTzHkTRqTK5Z3KrXANhFs98ePdu2oHPSgzEeNQf4c",
+      "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+    },
+    "blockhash": "3ZeWLHhZqyXQax8FaGEc39WKagCzbPLFM1N2RKAoTB8c",
+    "lastValidBlockHeight": 513858136,
+    "transport": "openzeppelin-relayer",
+    "relayerId": "solana-devnet-relayer",
+    "submissionId": "fd50ff88-5aff-451b-89d6-aa0ebf90fe37"
+  }
+}

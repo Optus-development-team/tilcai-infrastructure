@@ -1,0 +1,30 @@
+{
+  "relayers": [{
+    "id": "solana-devnet-relayer",
+    "name": "TilcAI Solana Devnet",
+    "network": "devnet",
+    "network_type": "solana",
+    "signer_id": "solana-devnet-signer",
+    "paused": true,
+    "policies": {
+      "fee_payment_strategy": "relayer",
+      "min_balance": 0,
+      "max_signatures": 2,
+      "max_allowed_fee_lamports": 1000000,
+      "max_tx_data_size": 1232,
+      "allowed_programs": [
+        "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+      ]
+    }
+  }],
+  "signers": [{
+    "id": "solana-devnet-signer",
+    "type": "local",
+    "config": {
+      "path": "config/keys/solana-devnet-signer.json",
+      "passphrase": { "type": "env", "value": "KEYSTORE_PASSPHRASE" }
+    }
+  }],
+  "networks": "./config/networks"
+}
