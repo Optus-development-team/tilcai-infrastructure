@@ -63,3 +63,26 @@ sobres x402 v2 a `POST /v1/solana/x402/verify` y `POST /v1/solana/x402/settle`.
 El plugin acepta USDC Devnet y transacciones legacy, verifica la transferencia
 desde Squads y utiliza el fork para patrocinar y enviar. Los reintentos con el
 mismo mensaje y requisitos reconcilian la firma registrada.
+
+### Devnet settlement evidence and operation
+
+On 2026-11-27 the pilot verified and settled 0.01 USDC from Squads through
+the public API. The transaction finalized as
+`2hW6DBj18eVRFZVAWQtVkatXB7Uuf1EN18vJKFELEzN68aX9MEacRrMozZth6CuUsEpFf1iLn2ESNubNPxa8985K`.
+Repeating `settle` returned the same signature before and after restarting the
+pilot relayer and Redis. The pilot uses a separate relayer and Redis volume with
+AOF and `appendfsync always` to preserve settlement records.
+
+On `saul-tilcai-lor`, operate this stack with both Compose files:
+
+```sh
+cd /srv/tilcai-dev
+docker compose -f compose.yml -f compose.x402.yml ps
+docker compose -f compose.yml -f compose.x402.yml up -d
+```
+
+The relayer image uses fork revision `5ac08ba5d411d952107a64a86f15dc88944138a3`
+and the API uses revision `54a95be9f5d5dd189f09e595b2c0e7c1fad025fc`.
+Credentials and signer material are under `/srv/tilcai-dev/secrets` and the
+relayer configuration directory on the host. Production remains on its prior
+deployment. The BOB collection and payout remain separate unfinished work.
