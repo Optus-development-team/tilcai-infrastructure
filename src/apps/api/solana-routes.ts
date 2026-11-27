@@ -205,6 +205,33 @@ export function registerSolanaRoutes(
     });
   });
 
+  const facilitator = () => {
+    const plugin = env.SOLANA_DEVNET_X402_PLUGIN_ID;
+    if (!relayer || !plugin) throw new DomainError('SERVICE_UNAVAILABLE', 'Solana x402 facilitator unavailable');
+    return { relayer, plugin };
+  };
+
+  app.get('/v1/solana/x402/supported', async (req, reply) => {
+    pilot(req);
+    const service = facilitator();
+    const result = await service.relayer.x402(service.plugin, '/supported');
+    return h.send(reply, result.status, result.body);
+  });
+
+  for (const operation of ['verify', 'settle'] as const) {
+    app.post('/v1/solana/x402/' + operation, async (req, reply) => {
+      pilot(req);
+      const body = z.strictObject({
+        x402Version: z.literal(2),
+        paymentPayload: z.record(z.string(), z.unknown()),
+        paymentRequirements: z.record(z.string(), z.unknown()),
+      }).parse(req.body);
+      const service = facilitator();
+      const result = await service.relayer.x402(service.plugin, operation === 'verify' ? '/verify' : '/settle', body);
+      return h.send(reply, result.status, result.body);
+    });
+  }
+
   app.get('/v1/solana/capabilities', async (req, reply) => {
     pilot(req);
     const plugin = env.SOLANA_DEVNET_X402_PLUGIN_ID;
@@ -215,7 +242,7 @@ export function registerSolanaRoutes(
       network: SOLANA_DEVNET, usdcMint: DEVNET_USDC,
       issuance: { configured: Boolean(rpc && sponsor && ctx.runtime.transactionsEnabled), href: prefix },
       ramp: { available: false, previewHref: '/v1/solana/ramp/preview' },
-      x402: { available: false, facilitatorAdvertisesExactV2: exact },
+      x402: { available: exact, facilitatorAdvertisesExactV2: exact, supportedHref: '/v1/solana/x402/supported' },
     });
   });
 }

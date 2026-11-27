@@ -55,3 +55,11 @@ El ATA emitido fue `EmGMDTdK12hugjijx8AXW9pFC7rG7PWk5EAbpcJqAY1E`. El saldo USDC
 del alcance de esta prueba. Para repetir con una fixture desechable, ejecutar desde el backend
 `node --import tsx tools/solana/src/api-devnet-smoke.ts --send-devnet` con la URL y clave del fork
 en el entorno. La prueba gasta SOL de Devnet del sponsor.
+
+## Facilitador x402 Devnet
+
+El tenant piloto puede consultar `GET /v1/solana/x402/supported` y enviar los
+sobres x402 v2 a `POST /v1/solana/x402/verify` y `POST /v1/solana/x402/settle`.
+El plugin acepta USDC Devnet y transacciones legacy, verifica la transferencia
+desde Squads y utiliza el fork para patrocinar y enviar. Los reintentos con el
+mismo mensaje y requisitos reconcilian la firma registrada.
