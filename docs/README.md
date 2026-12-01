@@ -1,0 +1,31 @@
+# Documentación de tilcai-infrastructure
+
+Guías de referencia en español, revisadas el **1 de diciembre de 2026** a partir del código y del árbol local. Distinguen implementación, configuración, evidencia histórica y pendientes; no certifican un despliegue activo.
+
+## Orden de lectura
+
+1. [Organización del proyecto](organizacion-del-proyecto.md): arquitectura, recorrido API→servicio→repositorio/adaptador, migraciones y descripción individual de 307 archivos y 90 directorios, incluidos estos documentos y los archivos locales previos visibles a Git.
+2. [API y endpoints](api-endpoints.md): las 47 operaciones explícitas, autenticación/scopes, condiciones de registro, entradas, respuestas, errores y secuencias de integración.
+3. [Redes y capacidades](redes-y-capacidades.md): Avalanche Fuji/C-Chain, Monad testnet, Stellar testnet/pubnet y piloto Solana Devnet; contratos, parámetros, funciones, nivel de realización y conectividad del stack.
+
+## Referencias específicas
+
+| Tema | Documentos |
+| --- | --- |
+| Contratos y tipos compartidos | [Integración Core](CORE_INTEGRATION.md) |
+| Autenticación de integraciones | [Decisión de auth](third-party-auth-plan.md), [credenciales implementadas](third-party-credentials.md), [tenants](../src/modules/tenants/README.md) |
+| Cuotas de patrocinio | [Política y reservas](sponsored-quota.md) |
+| Cobro QR | [Proveedores y fallback](qr-providers.md), [colección Postman](postman/README.md) |
+| Referencias de cambio | [FX BOB/USDC](exchange-rates.md) |
+| Piloto Solana | [Contrato Willfolks](solana-willfolks-pilot.md), [herramienta de calificación](../tools/solana/README.md) |
+| Contratos EVM/Soroban | [EVM](../contracts/evm/README.md), [Soroban](../contracts/soroban/README.md), [recuperación de despliegue](../contracts/soroban/DEPLOY_RECOVERY.md) |
+| Despliegue y operación | [Runbook general](../deploy/README.md), [mainnet](../deploy/MAINNET_DEPLOYMENT.md), [servidor](../deploy/server/README.md), [escritor único Cloud Run](../deploy/CLOUD_RUN_SINGLE_WRITER.md) |
+| Evidencia vault | [Seguridad y reservas](vault-safety-results-2026-11-01.md), [coherencia de capacidad](vault-capacity-fix-2026-11-02.md) |
+| TTL Soroban | [Investigación inicial](soroban-ttl-investigation-2026-11-01.md), [archivo/restore y horizonte](soroban-ttl-results-2026-11-02.md), [laboratorio local](../test/local/soroban-ttl/README.md) |
+| Historial de issues/ramas | [Plan](plan-issues-saulchoque-2026-11-01.md), [revisión](revision-issues-saulchoque-2026-11-02.md), [PR48](pr48-main-integration-2026-11-04.md), [auditoría de ramas](branch-audit-2026-11-04.md) |
+
+Los documentos fechados conservan el alcance de su elaboración. Consultar el código y las guías nuevas antes de convertir una afirmación histórica en una capacidad vigente. Las direcciones públicas son referencias; las claves, tokens y configuración privada no se incluyen.
+
+## Copias en Notion
+
+Sincronizadas y releídas el 1 de diciembre de 2026 en **TilcAI · Documentación técnica**: [organización y archivos](https://app.notion.com/p/4292dc79a42581f6b3c0c6ffd796bcf7), [API y endpoints](https://app.notion.com/p/4292dc79a4258116949fe76201bb0b13) y [redes y capacidades](https://app.notion.com/p/4292dc79a425813c9e39cb7ae924495c). Los archivos de `docs` son la versión local de esta tarea; todavía no se hizo commit ni push. Las copias de Notion enlazan fuentes versionadas al commit revisado y distinguen los archivos locales no publicados.
