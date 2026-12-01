@@ -1,6 +1,6 @@
 # Redes de TilcAI: configuración, funcionalidades y nivel de realización
 
-Revisión: **1 de diciembre de 2026**, código `0e3c1b55c4c82b02e4baa45d656e9fecf9c961c0` (`main`) más árbol local existente. Alcance: **todas las redes blockchain configuradas en este repositorio**, sus relayers, activos y capacidades, además de la conectividad de contenedores/proxy/Cloud Run. No abarca proyectos de la organización cuyo código no esté aquí.
+Revisión: **1 de diciembre de 2026**, código `0e3c1b55c4c82b02e4baa45d656e9fecf9c961c0` (`main`) más árbol local existente. Alcance: **todas las redes blockchain configuradas en este repositorio**, sus relayers, activos y capacidades, además de la conectividad de contenedores/proxy/Cloud Run. No abarca proyectos de la organización cuyo código no esté aquí. Actualización de integración: el commit documental `251dd8d` incorpora `54a95be`/`7eeb859`, con proxy x402 Solana y evidencia histórica de verify/settle y recuperación.
 
 Relacionados: [organización](organizacion-del-proyecto.md), [API completa](api-endpoints.md), [índice](README.md).
 
@@ -70,7 +70,7 @@ No se exponen por esta API CCTP Stellar→EVM, EVM→EVM, Solana↔Stellar/Avala
 | Emisión de cuenta | Passkey P-256 | Passkey P-256 | Ed25519 o passkey | Configurable; acta pendiente para factory | Configurable; acta pendiente para factory | Piloto Squads + owner Ed25519 |
 | Pago `mode:account` | Histórico con passkey | Verificación histórica de cuenta/router | No es origen de este modo | Configurable con RouterV2/factory/EntryPoint | No es origen de este modo | No implementado |
 | Vault desembolsos | Código + despliegue histórico | Código + despliegue histórico | Código + despliegue histórico | Código; despliegue reportado sin acta completa | Código; despliegue reportado sin acta completa | Sin vault de payout integrado |
-| x402 | Config en plugin, pruebas parciales | Config en plugin, comprobación de anuncio | Config en plugin; asset difiere de USDC CCTP | Plantilla mainnet, pendiente calificación | Plantilla mainnet, pendiente calificación | API anuncia `available:false` |
+| x402 | Config en plugin, pruebas parciales | Config en plugin, comprobación de anuncio | Config en plugin; asset difiere de USDC CCTP | Plantilla mainnet, pendiente calificación | Plantilla mainnet, pendiente calificación | Proxy piloto + evidencia histórica verify/settle; available depende del anuncio |
 | Delegación/grants/TTL de agente | Interfaces/pendiente | Interfaces/pendiente | Base de reglas/política; flujo propio pendiente | Pendiente | Pendiente | No calificado ni implementado como producto |
 | Bundler/UserOperations | Pendiente | Pendiente | No aplica ERC-4337 | Pendiente | No aplica ERC-4337 | No aplica ERC-4337 |
 | Cobro BOB→USDC completo | Módulos QR/FX/vault separados | Mismos módulos, sin orden integrada | Mismos módulos, sin orden integrada | Requiere verificación comercial/operativa | Requiere verificación comercial/operativa | Solo preview, rampa=false |
@@ -289,6 +289,12 @@ El ejemplo `config.solana-devnet.example.json` nace pausado y es **separado** de
 
 El tope `maxCreationFeeLamports` solo cubre el cargo del programa de creación en la preparación, no todos los componentes de rent y costo de transacción. `issuance.configured` en capabilities no prueba saldo ni políticas remotas. Las variables del piloto **no se pasan** en los Compose base/mainnet/server inspeccionados; cualquier despliegue del piloto necesita su adaptación efectiva. El entrypoint genérico del relayer materializa los keystores testnet/mainnet habituales; el signer Solana del ejemplo necesita montaje/provisión propia.
 
+### Evidencia x402 incorporada desde origin/main
+
+La guía piloto documenta una liquidación de **0.01 USDC** desde Squads por API pública el **27 de noviembre de 2026**, firma `2hW6DBj18eVRFZVAWQtVkatXB7Uuf1EN18vJKFELEzN68aX9MEacRrMozZth6CuUsEpFf1iLn2ESNubNPxa8985K`. Repetir settle devolvió esa firma antes/después de reiniciar relayer y Redis. El despliegue reportado usa fork `5ac08ba5d411d952107a64a86f15dc88944138a3` y un stack piloto separado con Redis AOF y `appendfsync always`.
+
+El overlay `compose.x402.yml` se describe como archivo del host, no como archivo añadido a este repositorio. La evidencia amplía lo realizado en x402, sin demostrar rampa BOB, mainnet o CCTP Solana. La documentación no volvió a enviar ese pago durante la integración.
+
 ### Qué falta
 
 | Capacidad | Estado y entrega pendiente |
@@ -297,13 +303,13 @@ El tope `maxCreationFeeLamports` solo cubre el cargo del programa de creación e
 | Passkey/WebAuthn | Este piloto usa Ed25519; no hay paridad de owner passkey con EVM/Stellar |
 | Grants/sesiones | Límites, expiración absoluta, revocación y bypass directo RPC no calificados; un SpendingLimit genérico no resuelve todo el modelo |
 | Rampa BOB→USDC | Orden firme, tasa congelada/comisiones, reserva/liquidez, cobro bancario, payout y conciliación; hoy solo estimación |
-| x402 exact SVM v2 | `available:false` fijo en API; falta facilitador compatible, verify/settle con CPI desde la misma SCA y protección de replay |
+| x402 exact SVM v2 | Proxy supported/verify/settle implementado; guía registra pago Squads y replay estable tras reinicio. Depende del fork/plugin y su persistencia; no completa un gateway comercial general |
 | CCTP | No hay adaptador integrado ni corredor API; faltan burn desde SCA, atestación, receive, reinicio e inversos |
 | Operación completa | Recuperación owner, techos totales, cuotas/políticas integrales y revisión de programa/upgrade/auditoría |
 | Worker automático | No recorre issuances; la integración llama `/reconcile` explícitamente |
 | Solana mainnet | No configurada ni habilitada en este repositorio |
 
-**Nivel:** piloto experimental de emisión+ATA con evidencia histórica Devnet; rampa/x402/CCTP no completados. `facilitatorAdvertisesExactV2` puede informar anuncio del plugin, pero `x402.available` permanece false. No confundir ACTIVE estructural del inspector con FINALIZED del recurso ni con todas las capacidades de producto habilitadas.
+**Nivel:** piloto experimental de emisión+ATA y pasarela x402 con evidencia histórica Devnet; rampa y CCTP no completados. `x402.available` y `facilitatorAdvertisesExactV2` reflejan el anuncio exact v2/SVM del plugin y `supportedHref` enlaza el proxy. El anuncio no acredita por sí solo una liquidación nueva. No confundir ACTIVE estructural del inspector con FINALIZED del recurso ni con todas las capacidades de producto habilitadas.
 
 ## 10. Relayer y x402: configuración transversal
 
@@ -317,7 +323,7 @@ Fuente: [testnet](../deploy/relayer/config/config.json), [mainnet](../deploy/rel
 
 En testnet el plugin lista USDC Fuji y USDC Monad. Para `stellar:testnet` lista **`native` y `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`**, que **no coincide con el SAC USDC `CBIEL...` del riel CCTP**. Por eso la presencia de Stellar en `/supported` no acredita x402 USDC testnet. En mainnet la plantilla sí lista USDC C-Chain y SAC USDC `CCW67...` público. Aun así se requieren anuncio y pruebas del plugin exacto desplegado.
 
-La API propia solo expone diagnóstico `/v1/relayer/status`; no tiene handlers x402 de verify/settle ni entrega de recurso comercial detrás de un 402. El puerto `PaymentRail` menciona x402 Stellar como fase futura. El facilitador externo puede ofrecer más que lo integrado en este backend; no asumir paridad.
+La API ofrece diagnóstico `/v1/relayer/status` y, para el tenant piloto testnet, `/v1/solana/x402/supported`, `/verify` y `/settle` como proxy del plugin Solana. No implementa la entrega general de un recurso comercial detrás de un 402. El puerto `PaymentRail` menciona x402 Stellar como fase futura. El facilitador externo puede ofrecer más que lo integrado en este backend; no asumir paridad.
 
 Políticas mainnet de plantilla: mínimo EVM **0,5 AVAX**, gas cap **100 gwei**, estimación/EIP-1559; Stellar **10 XLM** de mínimo y pago por relayer. Están configuradas, sin afirmar saldo real. La plantilla no tiene una allowlist EVM completa de receptores verificados. El runbook describe una operación histórica con relayer compartido; es diferente de la plantilla de firmantes separados y pausados. No se verifica aquí cuál corre hoy.
 
@@ -420,7 +426,7 @@ El pipeline actual ejecuta validaciones y construye/verifica imagen, pero los pa
 | CCTP mainnet | Router/tx y dos pagos en runbook | Código/roles/estado actual y operación de la instancia concreta |
 | Cuentas EVM/Stellar | Contratos, providers, pruebas y verificaciones históricas | Actas mainnet, owner/firmas reales y flujos pendientes de delegación |
 | Vault | Tests de contrato/servicio, reservas y evidencia; laboratorio TTL | Roles/saldo/límites por despliegue, restore/backup e integración comercial |
-| Solana | Tests offline, journals Devnet y guía piloto HTTP | Gasto owner real, rampa, x402/CCTP y políticas/recuperación |
+| Solana | Tests offline, journals de emisión Devnet y guía con settlement x402 desde Squads | Rampa, CCTP, ampliación del flujo comercial y políticas/recuperación |
 | x402 | Catálogos plugin y comprobaciones `/supported` | Asset exacto, versión/fork, verify/settle y entrega del recurso con protección replay |
 | Operación | Compose/Cloud Run, scripts y análisis N-07 | Estado host, prueba de restauración y topología sin escritores simultáneos |
 

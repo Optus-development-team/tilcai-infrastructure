@@ -9386,3 +9386,22 @@ Creé las tres guías en `docs`:
 - [Redes y capacidades](/run/media/nobarasaul/NV3aca/proyectos/tilcai/tilcai-infrastructure/docs/redes-y-capacidades.md): características, funcionalidades, configuración y nivel de realización. [Notion](https://app.notion.com/p/4292dc79a425813c9e39cb7ae924495c).
 
 Añadí un [índice](/run/media/nobarasaul/NV3aca/proyectos/tilcai/tilcai-infrastructure/docs/README.md) y enlaces desde el README. Validé cobertura, enlaces y registro de rutas Fastify. Las guías distinguen implementación, evidencia histórica y pendientes.
+
+
+## 2026-12-01T15:56:34Z · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d
+- **Rama:** main
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> resuelve los conflictos entrantes y realiza un push con mis cambios
+
+### Salida
+
+Push realizado a `origin/main`. Se conservaron tus cambios y los dos commits entrantes; también ajusté las guías a los 50 endpoints actuales.
+
+Validación: 324 tests unitarios, 5 Python y 5 TTL, typecheck, lint y comprobaciones de rutas correctos.
+
+Notion sincronizado: [organización](https://app.notion.com/p/4292dc79a42581f6b3c0c6ffd796bcf7), [API](https://app.notion.com/p/4292dc79a4258116949fe76201bb0b13) y [redes](https://app.notion.com/p/4292dc79a425813c9e39cb7ae924495c).

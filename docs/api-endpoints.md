@@ -1,6 +1,6 @@
 # API de TilcAI: referencia de endpoints
 
-Revisión: **1 de diciembre de 2026**, sobre `0e3c1b55c4c82b02e4baa45d656e9fecf9c961c0` (`main`) y el árbol local existente. Fuente de verdad: [servidor](../src/apps/api/server.ts), módulos de rutas y servicios enlazados en cada sección. Esta referencia documenta **47 operaciones GET/POST explícitas**, incluidas las condicionales. Los HEAD automáticos de Fastify y el alias de barra final del simulador no se cuentan como funcionalidades adicionales.
+Revisión: **1 de diciembre de 2026**, sobre `0e3c1b55c4c82b02e4baa45d656e9fecf9c961c0` (`main`) y el árbol local existente. Fuente de verdad: [servidor](../src/apps/api/server.ts), módulos de rutas y servicios enlazados en cada sección. Esta referencia documenta **50 operaciones GET/POST explícitas**, incluidas las condicionales. Actualización de integración del mismo día: se conserva el commit documental `251dd8d` y se incorporan `54a95be`/`7eeb859`, que añaden el facilitador x402 del piloto Solana. Los HEAD automáticos de Fastify y el alias de barra final del simulador no se cuentan como funcionalidades adicionales.
 
 Relacionados: [organización del proyecto](organizacion-del-proyecto.md), [redes y capacidades](redes-y-capacidades.md), [índice](README.md). No se consultó una instancia activa ni se enviaron transacciones para redactar este documento.
 
@@ -96,6 +96,9 @@ Condición **siempre** significa que Fastify registra el handler, aunque pueda d
 | 45 | POST | `/v1/accounts/solana/issuances/:id/reconcile` | accounts:write + piloto | Siempre registrado |
 | 46 | POST | `/v1/solana/ramp/preview` | payments + piloto | Siempre registrado |
 | 47 | GET | `/v1/solana/capabilities` | payments + piloto | Siempre registrado |
+| 48 | GET | `/v1/solana/x402/supported` | payments + piloto | Siempre; requiere plugin/relayer |
+| 49 | POST | `/v1/solana/x402/verify` | payments + piloto | Siempre; requiere plugin/relayer |
+| 50 | POST | `/v1/solana/x402/settle` | payments + piloto | Siempre; requiere plugin/relayer |
 
 Las rutas de terceros y de operador siguen el hook global incluso cuando una funcionalidad no esté configurada. Por ello, una consulta puede recibir 401/403 antes de llegar a un 404 o 503 de la funcionalidad.
 
@@ -328,7 +331,7 @@ El webhook crea eventos y correlación. No confirma un pago ni desembolso por s�
 
 **200** con `{up,authenticated:false}` si no hay relayer accesible o credencial configurada. Si hay, devuelve `{up,authenticated:true,x402,stellarRelayer}`: consulta `/supported` del plugin y metadata seleccionada de Stellar; las subconsultas pueden contener error.
 
-`authenticated:true` en esta respuesta indica que el código intentó las consultas con una credencial configurada, **no sustituye `/ready` como prueba de autenticación exitosa**. Sin plugin mainnet configurado, `x402` indica `{configured:false}`. No expone una pasarela de `/verify` o `/settle` para clientes TilcAI.
+`authenticated:true` en esta respuesta indica que el código intentó las consultas con una credencial configurada, **no sustituye `/ready` como prueba de autenticación exitosa**. Sin plugin mainnet configurado, `x402` indica `{configured:false}`. Este endpoint solo diagnostica; la pasarela x402 Solana del tenant piloto se documenta en las operaciones 48–50.
 
 ## 9. Gateway de cobro QR
 
@@ -437,7 +440,7 @@ Respeta monto modificable y multiuso, rechaza duplicado o QR no disponible. Call
 
 ## 11. Piloto Solana Devnet
 
-Fuente: [rutas](../src/apps/api/solana-routes.ts), [guía Willfolks](solana-willfolks-pilot.md), [módulo](../src/modules/accounts/solana/issuance.ts). Las seis operaciones siempre se registran, pero requieren **`TILCAI_ENV=testnet` y tenant exactamente igual a `SOLANA_DEVNET_PILOT_TENANT`**; fuera del piloto devuelven 404 tras el control de autenticación/scopes.
+Fuente: [rutas](../src/apps/api/solana-routes.ts), [guía Willfolks](solana-willfolks-pilot.md), [módulo](../src/modules/accounts/solana/issuance.ts). Las nueve operaciones siempre se registran, pero requieren **`TILCAI_ENV=testnet` y tenant exactamente igual a `SOLANA_DEVNET_PILOT_TENANT`**; fuera del piloto devuelven 404 tras el control de autenticación/scopes.
 
 Red fija: `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`. Identidad diferenciada: settings PDA, vault PDA/deposit authority y ATA USDC. El patrocinador no es miembro de la cuenta; se crea con un owner Ed25519, threshold 1, todos sus permisos, sin config authority, sin rent collector y timelock cero.
 
@@ -492,9 +495,25 @@ Scope `payments`, piloto. Cuerpo estricto `{issuanceId:"<UUID>",amountBob:"20.00
 
 ### 47. GET `/v1/solana/capabilities`
 
-Scope `payments`, piloto. **200** con red/mint, `issuance:{configured,href}`, `ramp:{available:false,previewHref}` y `x402:{available:false,facilitatorAdvertisesExactV2}`.
+Scope `payments`, piloto. **200** con red/mint, `issuance:{configured,href}`, `ramp:{available:false,previewHref}` y `x402:{available,facilitatorAdvertisesExactV2,supportedHref:"/v1/solana/x402/supported"}`.
 
-`issuance.configured` solo refleja existencia de objetos RPC/sponsor y flag de transacciones; no prueba conectividad/saldo/políticas en vivo. Si hay plugin configurado consulta su `/supported` y comprueba anuncio exact V2 de esa red. Incluso si el facilitador anuncia soporte, **`x402.available` sigue false en este código** hasta implementar/calificar el servicio.
+`issuance.configured` solo refleja existencia de objetos RPC/sponsor y flag de transacciones; no prueba conectividad/saldo/políticas en vivo. Si hay plugin configurado consulta su `/supported` y comprueba anuncio exact V2 de esa red. `x402.available` y `facilitatorAdvertisesExactV2` son true cuando el plugin responde 200 y anuncia `x402Version:2`, esta red y scheme `exact`; de lo contrario son false. Es un anuncio del plugin, no una prueba nueva de liquidación.
+
+### 48. GET `/v1/solana/x402/supported`
+
+Scope `payments` y tenant piloto testnet. Requiere relayer Solana autenticado y `SOLANA_DEVNET_X402_PLUGIN_ID`; sin ellos, **503 SERVICE_UNAVAILABLE**. Consulta `/supported` del plugin y devuelve su status y body directamente, sin envelope TilcAI adicional. El cuerpo depende de la versión del facilitador e incluye los kinds soportados cuando los anuncia.
+
+### 49. POST `/v1/solana/x402/verify`
+
+Scope `payments` y piloto. Cuerpo estricto `{x402Version:2,paymentPayload:{...},paymentRequirements:{...}}`; ambos objetos admiten campos propios del protocolo y el plugin valida su contenido. Datos superiores inválidos dan 400; sin configuración, 503. Reenvía al `/verify` del plugin y devuelve status/body del facilitador. Esta ruta verifica el sobre; **no liquida** ni entrega un recurso comercial por sí sola.
+
+### 50. POST `/v1/solana/x402/settle`
+
+Mismo acceso, configuración y cuerpo que verify. Reenvía al `/settle` del plugin y puede mover **USDC Devnet** desde la SCA autorizada, con fees patrocinados por el fork. Devuelve status/body del facilitador sin fijar un envelope de éxito propio; comprobar `success`, firma y estado según el contrato de ese plugin. El handler no impone `Idempotency-Key` ni guarda aquí un journal x402 en SQLite: la reconciliación/deduplicación de mensajes y requisitos depende del fork.
+
+Las tres rutas comprueban tenant/entorno y configuración; no exigen que una consulta previa de capabilities haya devuelto true ni utilizan el flag de transacciones como gate adicional. Los errores de transporte/autenticación del relayer pueden llegar al handler general de errores; no asumir que todos se publican como el status original del facilitador.
+
+[La guía piloto](solana-willfolks-pilot.md) registra verify/settle de 0.01 USDC desde Squads el 27 de noviembre de 2026 y replay con la misma firma antes y después de reiniciar relayer/Redis. Es evidencia histórica del despliegue específico del fork, no prueba nueva de una compra comercial, rampa o red mainnet.
 
 ## 12. Errores y recuperación del cliente
 
@@ -542,16 +561,16 @@ Un timeout de red del cliente no demuestra que el servidor no haya aceptado la o
 1. Preparar con owner y createKey públicos diferentes.
 2. Owner firma ownerMessage; createKey firma la transacción preparada.
 3. Enviar submit y consultar/conciliar con espera progresiva hasta FINALIZED.
-4. Mostrar el ATA como destino de depósito y el preview solo como estimación; respetar ramp/x402 disponibles=false.
+4. Mostrar el ATA como destino de depósito y el preview solo como estimación; mantener la rampa como no disponible y consultar capabilities/supported para x402. El piloto x402 admite verify/settle por los endpoints propios, con el sobre y requisitos autorizados por la wallet.
 
 ## 14. Servicios externos y superficies todavía ausentes
 
-[RelayerClient](../src/modules/relayer/client.ts) consume en otro servicio: `GET /api/v1/health`, listado/consulta/balance de relayers, POST de transacciones, GET de transacción, POST Solana `sign-transaction` y plugin `/supported` GET, `/verify` y `/settle` POST. Son un contrato del fork externo, con auth de relayer y capacidades por versión. **No están registrados como endpoints propios de esta API.**
+[RelayerClient](../src/modules/relayer/client.ts) consume en otro servicio: `GET /api/v1/health`, listado/consulta/balance de relayers, POST de transacciones, GET de transacción, POST Solana `sign-transaction` y plugin `/supported` GET, `/verify` y `/settle` POST. Son un contrato del fork externo, con auth de relayer y capacidades por versión. **Esos paths `/api/v1/...` pertenecen al relayer; el piloto expone únicamente el proxy `/v1/solana/x402/...` descrito arriba.**
 
-Tampoco hay aquí endpoints implementados de OAuth/PKCE, mandatos/delegaciones, gestión de negocios/principals, ERC-8004, MCP/A2A, UserOperations/bundler/paymaster, órdenes de rampa Solana, pagos x402 SVM o corredores CCTP inversos. Los puertos y planes de arquitectura no deben usarse como una referencia de endpoints disponibles.
+Tampoco hay aquí endpoints implementados de OAuth/PKCE, mandatos/delegaciones, gestión de negocios/principals, ERC-8004, MCP/A2A, UserOperations/bundler/paymaster, órdenes de rampa Solana o corredores CCTP inversos. El proxy x402 SVM del piloto sí está implementado; no equivale a un gateway general de entrega de recursos comerciales. Los puertos y planes de arquitectura no deben usarse como una referencia de endpoints disponibles.
 
 ## 15. Cómo mantener esta referencia
 
 Al añadir una ruta, revisar método/path completo tras prefijos, hook de scope/operador, condiciones de registro y disponibilidad, validación de servicio además de Zod, forma de respuesta/estado y efectos externos. Actualizar inventario y ejemplo; distinguir una capacidad registrada de una operación verificada en vivo. La colección [Postman](postman/README.md) es un apoyo que debe mantenerse alineado, no la fuente de registro de rutas.
 
-Verificación de esta referencia: se extrajeron las operaciones del AST TypeScript y se compararon con las 47 filas del inventario, sin omisiones ni duplicados. Se construyó Fastify con SQLite en memoria: 47 operaciones presentes con mock QR y 31 sin proveedores QR, además del alias del simulador. No se abrieron puertos ni se hicieron peticiones a servicios externos; esto comprueba registro de rutas, no liquidación o comportamiento integral de cada endpoint.
+Verificación de esta referencia: se extrajeron las operaciones del AST TypeScript y se compararon con las 50 filas del inventario, expandiendo también las rutas verify/settle registradas mediante un bucle, sin omisiones ni duplicados. Se construyó Fastify con SQLite en memoria: 50 operaciones presentes con mock QR y 34 sin proveedores QR, además del alias del simulador. No se abrieron puertos ni se hicieron peticiones a servicios externos; esto comprueba registro de rutas, no liquidación o comportamiento integral de cada endpoint.

@@ -41,10 +41,10 @@ el fork. `SOLANA_DEVNET_X402_PLUGIN_ID` activa la comprobación de `/supported`.
 El tenant del piloto requiere cuota de cuentas y credencial con los scopes anteriores.
 La configuración de emisión pública requiere un camino estable entre el API y el relayer.
 
-El plugin x402 actual de BMS (ID `x402`) responde 200 en `/supported` y anuncia redes EVM
-y Stellar. Para habilitar x402 falta un facilitador SVM exact v2 que use el fork para patrocinio
-y envío, y validar verify y settle de una transferencia CPI originada en Squads. El API muestra
-por separado si el plugin anuncia SVM y si el servicio ha sido habilitado.
+El plugin general de BMS (ID `x402`) inicialmente anunciaba EVM y Stellar. El piloto incorpora
+ahora un facilitador SVM exact v2 separado con proxy supported/verify/settle y evidencia de
+liquidación desde Squads, detallados en «Facilitador x402 Devnet». Capabilities refleja el
+anuncio exact v2/SVM del plugin configurado. La rampa BOB y CCTP Solana siguen pendientes.
 
 ## Evidencia
 
@@ -55,3 +55,34 @@ El ATA emitido fue `EmGMDTdK12hugjijx8AXW9pFC7rG7PWk5EAbpcJqAY1E`. El saldo USDC
 del alcance de esta prueba. Para repetir con una fixture desechable, ejecutar desde el backend
 `node --import tsx tools/solana/src/api-devnet-smoke.ts --send-devnet` con la URL y clave del fork
 en el entorno. La prueba gasta SOL de Devnet del sponsor.
+
+## Facilitador x402 Devnet
+
+El tenant piloto puede consultar `GET /v1/solana/x402/supported` y enviar los
+sobres x402 v2 a `POST /v1/solana/x402/verify` y `POST /v1/solana/x402/settle`.
+El plugin acepta USDC Devnet y transacciones legacy, verifica la transferencia
+desde Squads y utiliza el fork para patrocinar y enviar. Los reintentos con el
+mismo mensaje y requisitos reconcilian la firma registrada.
+
+### Devnet settlement evidence and operation
+
+On 2026-11-27 the pilot verified and settled 0.01 USDC from Squads through
+the public API. The transaction finalized as
+`2hW6DBj18eVRFZVAWQtVkatXB7Uuf1EN18vJKFELEzN68aX9MEacRrMozZth6CuUsEpFf1iLn2ESNubNPxa8985K`.
+Repeating `settle` returned the same signature before and after restarting the
+pilot relayer and Redis. The pilot uses a separate relayer and Redis volume with
+AOF and `appendfsync always` to preserve settlement records.
+
+On `saul-tilcai-lor`, operate this stack with both Compose files:
+
+```sh
+cd /srv/tilcai-dev
+docker compose -f compose.yml -f compose.x402.yml ps
+docker compose -f compose.yml -f compose.x402.yml up -d
+```
+
+The relayer image uses fork revision `5ac08ba5d411d952107a64a86f15dc88944138a3`
+and the API uses revision `54a95be9f5d5dd189f09e595b2c0e7c1fad025fc`.
+Credentials and signer material are under `/srv/tilcai-dev/secrets` and the
+relayer configuration directory on the host. Production remains on its prior
+deployment. The BOB collection and payout remain separate unfinished work.

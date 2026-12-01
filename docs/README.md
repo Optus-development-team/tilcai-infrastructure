@@ -5,7 +5,7 @@ Guías de referencia en español, revisadas el **1 de diciembre de 2026** a part
 ## Orden de lectura
 
 1. [Organización del proyecto](organizacion-del-proyecto.md): arquitectura, recorrido API→servicio→repositorio/adaptador, migraciones y descripción individual de 307 archivos y 90 directorios, incluidos estos documentos y los archivos locales previos visibles a Git.
-2. [API y endpoints](api-endpoints.md): las 47 operaciones explícitas, autenticación/scopes, condiciones de registro, entradas, respuestas, errores y secuencias de integración.
+2. [API y endpoints](api-endpoints.md): las 50 operaciones explícitas, autenticación/scopes, condiciones de registro, entradas, respuestas, errores y secuencias de integración.
 3. [Redes y capacidades](redes-y-capacidades.md): Avalanche Fuji/C-Chain, Monad testnet, Stellar testnet/pubnet y piloto Solana Devnet; contratos, parámetros, funciones, nivel de realización y conectividad del stack.
 
 ## Referencias específicas
@@ -28,4 +28,4 @@ Los documentos fechados conservan el alcance de su elaboración. Consultar el c�
 
 ## Copias en Notion
 
-Sincronizadas y releídas el 1 de diciembre de 2026 en **TilcAI · Documentación técnica**: [organización y archivos](https://app.notion.com/p/4292dc79a42581f6b3c0c6ffd796bcf7), [API y endpoints](https://app.notion.com/p/4292dc79a4258116949fe76201bb0b13) y [redes y capacidades](https://app.notion.com/p/4292dc79a425813c9e39cb7ae924495c). Los archivos de `docs` son la versión local de esta tarea; todavía no se hizo commit ni push. Las copias de Notion enlazan fuentes versionadas al commit revisado y distinguen los archivos locales no publicados.
+Sincronizadas y releídas el 1 de diciembre de 2026 en **TilcAI · Documentación técnica**: [organización y archivos](https://app.notion.com/p/4292dc79a42581f6b3c0c6ffd796bcf7), [API y endpoints](https://app.notion.com/p/4292dc79a4258116949fe76201bb0b13) y [redes y capacidades](https://app.notion.com/p/4292dc79a425813c9e39cb7ae924495c). La documentación quedó versionada en `251dd8d`; la integración con `54a95be`/`7eeb859` actualiza las guías para incluir el facilitador x402 Solana. Las copias de Notion enlazan las fuentes versionadas revisadas y conservan el alcance histórico de las verificaciones.
