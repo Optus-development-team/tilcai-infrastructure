@@ -10,8 +10,8 @@
 | Dato | Valor | Fuente |
 | --- | --- | --- |
 | Versión del paquete | `tilcai-infrastructure 0.1.0` | `package.json` |
-| Core | `tilcai-core: npm:@tilcai/core@0.2.0` (exacto, con integridad en el lock) | `docs/core-0.2.0.md` |
-| Migraciones SQLite | 1 a 11 (6 QR, 7 sponsored holds, 8 credenciales de terceros) | `src/db/migrations.ts`, `docs/third-party-credentials.md` |
+| Core | `tilcai-core: npm:@tilcai/core@0.3.0` (paquete publicado exacto, integridad en lock) | `docs/core-0.3.0.md` |
+| Migraciones SQLite | 1 a 12 (12 ledger/outbox canónico; 6 QR, 7 sponsored holds, 8 credenciales de terceros) | `src/db/migrations.ts`, `docs/third-party-credentials.md` |
 | Procesos | testnet (`:8787`) y mainnet (`:18787`, `TILCAI_ENV=mainnet`): misma imagen, base y claves propias | `deploy/MAINNET_DEPLOYMENT.md` |
 | Forma de despliegue | Cloud Run con `minScale 1`, `maxScale 1` (escritor único SQLite), 1 CPU, 1 GiB, timeout 120 s; o Docker Compose en un host | `deploy/cloud-run/tilcai.service.yaml`, `deploy/README.md` |
 | Imagen | `REGION-docker.pkg.dev/PROJECT_ID/tilcai/tilcai:TAG` (plantilla) | ídem |
@@ -62,12 +62,18 @@ Cada fila necesita a quien opera la instancia. No hay valores inventados.
 | Estado de cada vault | `GET /v1/vault?network=<id>` (saldo, pendiente, límites, `operatorIsRelayer`) |
 | Latencia y colas (línea base) | `GET /v1/monitor/resources` y `/v1/monitor/events`; registrar p50/p95 de burn→mint y desembolsos |
 | Tenants y cuotas en uso | `npm run tenant -- list` en una copia de la base |
-| Pagos y desembolsos pendientes o inciertos | consulta de solo lectura a la copia: `uncertain = 1` y estados no terminales |
+| Pagos y desembolsos pendientes o inciertos | consulta de solo lectura a la copia: `vault_payments.body` status PENDING y attempts DISPATCHING/ACCEPTED/UNKNOWN; para el ledger anterior, conciliar antes de reconfigurar |
 
 La línea base de latencia y colas queda **vacía a propósito** hasta tener esas lecturas. Con ella
 se decide si el punto de partida de 2 lecturas RPC concurrentes y lotes de 20 es adecuado.
 
-## Qué no se verificó
+## Evidencia histórica previa de Jhamil (Core 0.2.0)
+
+El bloque siguiente conserva la procedencia de aquella revisión, no describe la dependencia actual.
+La versión 0.3.0 publicada sí se instaló por integridad: [evidencia vigente](core-0.3.0.md).
+La instancia desplegada continúa NO VERIFICADA.
+
+### Qué no se verificó entonces
 
 - **Core publicado.** `@tilcai/core` devuelve 401 sin un token de GitHub Packages, así que no se
   instaló el tarball oficial. Se construyó Core 0.2.0 desde el commit `4bc7b85` (rama

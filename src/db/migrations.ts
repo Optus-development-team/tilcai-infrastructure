@@ -471,4 +471,28 @@ CREATE TABLE solana_issuances (
 );
 `,
   },
+  {
+    id: 12,
+    sql: `
+CREATE TABLE vault_payments (
+  id TEXT PRIMARY KEY, namespace TEXT NOT NULL UNIQUE,
+  tenant TEXT NOT NULL, environment TEXT NOT NULL, external_ref TEXT NOT NULL,
+  network TEXT NOT NULL, vault TEXT NOT NULL, body TEXT NOT NULL CHECK(json_valid(body)),
+  revision INTEGER NOT NULL, capacity_revision INTEGER NOT NULL,
+  UNIQUE(tenant,environment,external_ref)
+);
+CREATE TABLE vault_work (
+  id TEXT PRIMARY KEY REFERENCES vault_payments(id), from_block TEXT NOT NULL,
+  next_check_at TEXT NOT NULL, lease_until TEXT, lease_token TEXT
+);
+CREATE INDEX ix_vault_work_due ON vault_work(next_check_at,lease_until);
+CREATE TABLE vault_payment_events (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, payment_id TEXT NOT NULL REFERENCES vault_payments(id), body TEXT NOT NULL
+);
+CREATE TRIGGER vault_events_immutable_update BEFORE UPDATE ON vault_payment_events
+BEGIN SELECT RAISE(ABORT,'vault events are append-only'); END;
+CREATE TRIGGER vault_events_immutable_delete BEFORE DELETE ON vault_payment_events
+BEGIN SELECT RAISE(ABORT,'vault events are append-only'); END;
+`,
+  },
 ];

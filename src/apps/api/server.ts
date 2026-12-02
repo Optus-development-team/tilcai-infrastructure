@@ -1,3 +1,4 @@
+import { parseVaultDisburseInput } from "tilcai-core/vault";
 import { registerFxRoutes } from "../../modules/fx/routes.ts";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -74,13 +75,7 @@ function requirementOf(method: string, path: string): { scope: TenantScope | nul
   return { scope: "payments", operator };
 }
 const VAULT_NETWORKS = ["eip155:43113", "stellar:testnet", "eip155:43114", "stellar:pubnet", "eip155:10143"] as const;
-const DisbursementBody = z.strictObject({
-  /** Which network's vault pays. Without it: the active Avalanche vault, or the only configured vault. */
-  network: z.enum(VAULT_NETWORKS).optional(),
-  to: z.string().max(69),
-  amount: z.string().max(40),
-  reference: z.string().max(160).optional(),
-});
+
 
 /** `worker`: the reconciliation worker when it runs in this process, so `/ready` can tell whether it keeps going. */
 export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState } = {}): FastifyInstance {
@@ -319,82 +314,41 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
     throw new DomainError("SERVICE_UNAVAILABLE", `vault not configured for ${network ?? "the active environment"}`);
   };
   /** The service that owns a payout, found by its id through the shared repository. */
-  const vaultOfDisbursement = (id: string): { service: VaultDisbursementService; disbursement: VaultDisbursement } => {
+  const vaultOfDisbursement = (id: string, tenantId: string): { service: VaultDisbursementService; disbursement: VaultDisbursement } => {
     const any = vaultOf();
-    const disbursement = any.mustGet(id);
-    return { service: vaultOf(disbursement.network), disbursement };
+    const disbursement = any.mustGet(id, tenantId);
+    return { service: vaultOf(disbursement.vault.asset.network), disbursement };
   };
-  const usdcOf = (network: string) => {
-    const net = ctx.nets.byId(network);
-    return { decimals: net?.usdc.decimals ?? 6, asset: net?.family === "stellar" ? (net as { usdc: { sac: string } }).usdc.sac : (net as { usdc: { address: string } } | undefined)?.usdc.address, explorer: net?.explorer };
-  };
-  const publicDisbursement = (d: VaultDisbursement) => ({
-    id: d.id,
-    state: d.state,
-    uncertain: d.uncertain,
-    network: d.network,
-    vault: d.vault,
-    to: d.to,
-    asset: "USDC",
-    amountAtomic: d.amountAtomic,
-    amount: atomicToDecimal(d.amountAtomic, usdcOf(d.network).decimals),
-    reference: d.reference,
-    submissionId: d.submissionId,
-    txHash: d.txHash,
-    blockNumber: d.blockNumber,
-    attempts: d.attempts,
-    lastError: d.lastError,
-    failureCode: d.failureCode,
-    nextCheckAt: d.nextCheckAt,
-    createdAt: d.createdAt,
-    updatedAt: d.updatedAt,
-  });
-  const txLink = (d: VaultDisbursement) => ({ tx: d.txHash ? `${usdcOf(d.network).explorer}/tx/${d.txHash}` : null });
-
   app.get("/v1/vault", async (req, reply) => {
     const network = z.object({ network: z.enum(VAULT_NETWORKS).optional() }).parse(req.query).network;
     const service = vaultOf(network);
-    const s = await service.status();
-    const net = network ?? (ctx.vault ? ctx.nets.avalanche.id : (Object.keys(ctx.vaults)[0] as string));
-    const { decimals, asset, explorer } = usdcOf(net);
-    const usdc = (atomic: bigint) => atomicToDecimal(atomic, decimals);
-    return send(reply, 200, {
-      vault: {
-        network: net,
-        address: s.address,
-        asset,
-        owner: s.owner,
-        operator: s.operator,
-        relayer: s.relayer,
-        operatorIsRelayer: s.operatorIsRelayer,
-        paused: s.paused,
-        balance: usdc(s.balanceAtomic),
-        pending: usdc(s.pendingAtomic),
-        maxPerDisbursement: usdc(s.maxPerDisbursementAtomic),
-        dailyLimit: usdc(s.dailyLimitAtomic),
-        availableToday: usdc(s.availableTodayAtomic),
-        explorer: `${explorer}/${net.startsWith("stellar:") ? "contract" : "address"}/${s.address}`,
-      },
-    });
+    return send(reply, 200, { vault: service.identity, policy: service.policy, snapshot: await service.inspectStatus() });
   });
 
   app.post("/v1/vault/disbursements", async (req, reply) => {
-    const { network, ...body } = DisbursementBody.parse(req.body);
-    const r = await vaultOf(network).create({ ...body, idempotencyKey: idemKey(req) });
-    return send(reply, r.replayed ? 200 : 201, { disbursement: publicDisbursement(r.disbursement), links: txLink(r.disbursement) });
+    let input;
+    try { input = parseVaultDisburseInput(req.body); } catch { throw new DomainError("INVALID_INPUT"); }
+    if (input.idempotencyKey !== idemKey(req)) throw new DomainError("INVALID_INPUT", "idempotency header/body mismatch");
+    const result = await vaultOf(input.asset.network).create(input, tenantOf(req));
+    return send(reply, result.httpStatus, result);
   });
 
   app.get<{ Params: { id: string } }>("/v1/vault/disbursements/:id", async (req, reply) => {
-    const { service } = vaultOfDisbursement(req.params.id);
-    const v = service.view(req.params.id);
-    return send(reply, 200, { disbursement: publicDisbursement(v.disbursement), links: v.links, events: v.events });
+    const { disbursement } = vaultOfDisbursement(req.params.id, tenantOf(req));
+    return send(reply, 200, { disbursement, checkedAt: new Date().toISOString(), submissionPerformed: false });
   });
 
-  /** Runs one reconciliation step now (the worker does the same on its own cadence). */
+  app.post<{ Params: { id: string } }>("/v1/vault/disbursements/:id/inspect", async (req, reply) => {
+    const { service, disbursement } = vaultOfDisbursement(req.params.id, tenantOf(req));
+    const next = await service.step(disbursement, true);
+    return send(reply, 200, { disbursement: next, checkedAt: new Date().toISOString(), submissionPerformed: false });
+  });
+
   app.post<{ Params: { id: string } }>("/v1/vault/disbursements/:id/reconcile", async (req, reply) => {
-    const { service, disbursement } = vaultOfDisbursement(req.params.id);
-    const d = await service.step(disbursement);
-    return send(reply, 200, { disbursement: publicDisbursement(d), links: txLink(d) });
+    const { service, disbursement } = vaultOfDisbursement(req.params.id, tenantOf(req));
+    let submissionPerformed = false;
+    const next = await service.step(disbursement, false, () => { submissionPerformed = true; });
+    return send(reply, 200, { disbursement: next, checkedAt: new Date().toISOString(), submissionPerformed });
   });
 
   app.get("/v1/relayer/status", async (_req, reply) => {
@@ -445,7 +399,7 @@ function publicPayment(p: CrosschainPayment) {
     orderId: p.orderId,
     mode: p.mode,
     state: p.state,
-    paymentState: paymentStateOf(p.state, p.uncertain),
+    paymentState: paymentStateOf(p.state),
     uncertain: p.uncertain,
     payer: p.payer,
     burnSubmissionId: p.burnSubmissionId,

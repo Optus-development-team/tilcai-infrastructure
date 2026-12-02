@@ -18,6 +18,8 @@ const stellarContract = z.string().regex(/^C[A-Z2-7]{55}$/).or(z.literal("")).de
 const stellarAccount = z.string().regex(/^G[A-Z2-7]{55}$/).or(z.literal("")).default("");
 
 const schema = z.object({
+  /** Explicit Core capability policy; omitted means all vault operations disabled. */
+  VAULT_POLICY_JSON: z.string().optional(),
   SOLANA_DEVNET_RPC_URL: z.url().optional(),
   SOLANA_DEVNET_RELAYER_ID: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(),
   SOLANA_DEVNET_RELAYER_URL: z.url().optional(),

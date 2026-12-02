@@ -1,3 +1,5 @@
+> Referencia histórica de la publicación 0.2.0. El pin y el contrato vigentes son [Core 0.3.0](core-0.3.0.md); las afirmaciones de compatibilidad de abajo no describen esta rama.
+
 # Core 0.2.0 · referencia fijada para CORE-01
 
 Dependencia exacta: `tilcai-core: npm:@tilcai/core@0.2.0` en manifiesto y lockfile.
