@@ -158,23 +158,11 @@ test("INF-00: los fixtures no contienen secretos", () => {
   }
 });
 
-test("INF-00: los estados del vault se proyectan sobre PaymentState de Core 0.2.0 y los huecos del grafo están documentados", () => {
+test("INF-00: los estados del fixture usan PaymentState de Core 0.2.0 (las aristas se comprueban en inf-00-vault-behavior.test.ts)", () => {
   const toCore = { REQUESTED: "PREPARED", SUBMITTED: "SENT", CONFIRMED: "SETTLED", FAILED: "FAILED" } as const;
   for (const e of uncertainty.disbursements) {
     const d = e.disbursement;
     assert.ok((PAYMENT_STATES as readonly string[]).includes(e.coreState), `${e.case}: ${e.coreState} no es un PaymentState`);
     assert.equal(e.coreState, d.uncertain ? "UNCERTAIN" : toCore[d.state as keyof typeof toCore], `${e.case}: coreState no sigue la regla`);
   }
-  // Cada arista del vault (domain.ts) debe ser una arista de Core, salvo las documentadas.
-  const next = [...vaultDomain.matchAll(/^\s*(REQUESTED|SUBMITTED|CONFIRMED|FAILED): \[(.*?)\],/gm)];
-  const gaps: string[] = [];
-  for (const [, from, targets] of next) {
-    for (const [, to] of String(targets).matchAll(/"([A-Z]+)"/g)) {
-      // REQUESTED→CONFIRMED solo ocurre cuando un envío cuyo id se perdió ya está pagado: en Core es UNCERTAIN→SETTLED.
-      const coreFrom = from === "REQUESTED" && to === "CONFIRMED" ? "UNCERTAIN" : toCore[from as keyof typeof toCore];
-      if (!canTransition("payment", coreFrom, toCore[to as keyof typeof toCore])) gaps.push(`${from}→${to}`);
-    }
-  }
-  assert.ok(next.length === 4, "no se pudo leer NEXT de vault/domain.ts");
-  assert.deepEqual(gaps, uncertainty.coreGraphGaps.map((g: any) => g.vaultEdge), "huecos del grafo distintos a los documentados");
 });

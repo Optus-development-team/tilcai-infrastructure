@@ -14,12 +14,16 @@ Responsable: JHAMILCALI · Revisor: SaulChoque · Tablero: Optus-development-tea
 | Flujos BOB→USDC y A→B en C-Chain, importes y llamante | `test/fixtures/inf-00/flows.json` |
 | Estados de incertidumbre y rechazos | `test/fixtures/inf-00/uncertainty.json` |
 | Flags, roles, límites, legado y recuperación | `test/fixtures/inf-00/policy.json` |
-| Comprobación contra el código | `test/unit/inf-00-contract.test.ts` |
+| Comprobación contra el código (texto fuente y Core) | `test/unit/inf-00-contract.test.ts` |
+| Comprobación contra el comportamiento (API y servicio del vault reales, con dobles) | `test/unit/inf-00-vault-behavior.test.ts` |
 
 El test lee `server.ts`, `vault/service.ts`, `vault/domain.ts`, `errors.ts`, `migrations.ts` y `env.ts`
 y falla si un fixture deja de coincidir con lo que el servidor hace. También usa `tilcai-core` 0.2.0
 (`PAYMENT_STATES`, `canTransition`), así que corre con `npm test`; suelto:
-`node --test test/unit/inf-00-contract.test.ts` (Node ≥ 22.20; se probó con 24).
+`npx tsx --test test/unit/inf-00-contract.test.ts test/unit/inf-00-vault-behavior.test.ts`.
+Las pruebas de comportamiento levantan `buildServer` sobre SQLite en memoria y usan los dobles de
+vault y relayer del repositorio (`test/support/vault-fakes.ts`): **no se mueven fondos ni se toca la
+cadena**. Comprobado por mutación: si un fixture miente (estado, cuota o hueco con Core), la prueba falla.
 
 Vocabulario: capacidades (`vault:read`, `vault:disburse`, `onramp`, `transfer`), niveles booleanos y
 las cuatro flags (`admissionEnabled`, `submissionEnabled`, `resubmissionEnabled`, `inspectionEnabled`)
@@ -82,10 +86,13 @@ decisión de contrato nueva.
 
 | Operación | Qué es | Quién la controla |
 | --- | --- | --- |
-| admisión | crea `REQUESTED` y reserva capacidad; idempotente por `Idempotency-Key` | el llamante |
-| envío | el worker lo manda al relayer | no el llamante |
-| reenvío | un paso de conciliación; el vault rechaza pagar un id dos veces, un duplicado solo revierte | el llamante o el worker |
+| admisión y primer envío | un solo `POST`: crea `REQUESTED`, reserva capacidad **y envía al relayer en la misma petición** (`create → submit`); idempotente por `Idempotency-Key`. Responde `201`: `SUBMITTED` si el relayer acepta; `REQUESTED` si no (rechazo 4xx: `uncertain=false`; sin respuesta: `uncertain=true`). Misma clave y cuerpo: `200`, mismo id, sin segundo envío | el llamante |
+| reintento y conciliación | el worker reenvía y concilia; el vault rechaza pagar un id dos veces, un duplicado solo revierte | el worker |
+| reenvío a petición | un paso de conciliación por la ruta `reconcile` del vault (solo operador) | el operador |
 | inspección | solo lectura, sin cuota | el llamante |
+
+En el vault actual **`admissionEnabled` y `submissionEnabled` no se pueden separar**: la misma
+petición hace las dos cosas. Separarlas sería un cambio de código fuera de INF-00.
 
 Propuesto (no implementado): las cuatro flags de `PaymentCapability` de Core
 (`admissionEnabled`, `submissionEnabled`, `resubmissionEnabled`, `inspectionEnabled`) por tenant,
@@ -100,16 +107,22 @@ El desembolso expone `state` (`REQUESTED → SUBMITTED → CONFIRMED | FAILED`) 
 transacción que TilcAI no ve. Regla para clientes (`uncertainty.json`):
 
 - Proyección sobre `PaymentState` de Core: `uncertain` → `UNCERTAIN`; si no, `REQUESTED` → `PREPARED`,
-  `SUBMITTED` → `SENT`, `CONFIRMED` → `SETTLED`, `FAILED` → `FAILED`. El test comprueba cada arista del
-  vault contra `canTransition` de Core; solo falla `SUBMITTED→REQUESTED` (ver sección 9).
+  `SUBMITTED` → `SENT`, `CONFIRMED` → `SETTLED`, `FAILED` → `FAILED`. Se comprueban las **11
+  transiciones de `(state, uncertain)`** que hace el servicio real, no solo las de `state`
+  (`uncertainty.json › vaultTransitions`, conducidas una a una en `inf-00-vault-behavior.test.ts`).
+  **Tres no existen en Core 0.2.0**: `PREPARED→UNCERTAIN`, `PREPARED→SETTLED` y `SENT→PREPARED`
+  (sección 9). `uncertain` se conserva hasta un estado final, así que bajo esta proyección pasar de
+  `REQUESTED` a `SUBMITTED` con `uncertain=true` sigue siendo `UNCERTAIN`.
 - Incierto o `SUBMITTED`: **posiblemente pagado**. No marcar fallido ni crear otro pago con otra
   clave; consultar por id o repetir con la **misma** `Idempotency-Key`.
 - `CONFIRMED`: acreditar. `FAILED` (probado no pagado): decidir y, si se reintenta, con referencia nueva.
 - Rechazos: `SERVICE_UNAVAILABLE` por snapshot obsoleto → repetir con la misma clave;
   `IDEMPOTENCY_CONFLICT` (mismo id, otro cuerpo) → error del cliente; `PAYMENT_LIMIT`, `BUDGET`,
   `PAUSED` → 422, sin reserva.
-- Cuota patrocinada agotada: el pago queda pendiente con `lastError = SPONSORED_QUOTA_EXHAUSTED`
-  (ver `sponsored-quota.md`); no devuelve 429.
+- Cuota patrocinada: `SPONSORED_QUOTA_EXHAUSTED` (pago pendiente, sin 429) es del flujo **crosschain**
+  (`crosschain/service.ts`; ver `sponsored-quota.md`). **El vault actual no consume ni valida cuota**:
+  con `quota_sponsored_ops_per_day = 0` el desembolso sigue dando `201 / SUBMITTED` y `lastError = null`,
+  y un test lo fija. Una cuota para el vault sería una política **futura**; este PR no la propone.
 
 ## 6. Límites, legado y recuperación
 
@@ -184,6 +197,8 @@ INF-05 (1 h, solo depende de INF-01) y las partes de SDK-01 que no esperan a INF
   **construido desde el commit `4bc7b85`**, no con el tarball publicado: no bajan de GitHub Packages
   (ver [inventario](inf-00-inventario.md#qué-no-se-verificó)). El CI oficial es el que acredita.
 - No se leyó la instancia desplegada: el nivel "configurada" es el de los archivos de ejemplo.
+- Las pruebas de comportamiento usan dobles de cadena y relayer: comprueban la lógica de TilcAI, no
+  la red ni un relayer real.
 
 ## 9. Revisión de los fixtures de Core 0.2.0 (para CORE-01)
 
@@ -194,12 +209,40 @@ revise SaulChoque.
 | # | Hallazgo | Propuesta |
 | --- | --- | --- |
 | 1 | El fixture de capacidades de Core marca `transfer` en C-Chain mainnet como implementada, configurada y verificada. Infrastructure **no tiene** transferencias locales (las hace `optipagos-backend`). | Confirmar de quién es la capacidad. Si es de TilcAI, `false/false/false` hasta que exista código y evidencia. |
-| 2 | Core modela `UNCERTAIN` como estado; el vault de Infrastructure usa `REQUESTED/SUBMITTED/CONFIRMED/FAILED` más `uncertain`. | Proyección de la sección 5. Core no admite `SENT→PREPARED`, que corresponde a `SUBMITTED→REQUESTED` (el envío falló y el id sigue sin pagarse): decidir si Core añade esa arista o el vault deja de reintentar así. |
+| 2 | Core modela `UNCERTAIN` como estado; el vault de Infrastructure usa `REQUESTED/SUBMITTED/CONFIRMED/FAILED` más `uncertain`. Con la proyección de la sección 5, **tres aristas del vault no existen en Core** (T2, T3 y T7; ver la tabla de abajo). | **Opción C (acordada): solo documentar.** No se cambia Core ni la proyección en este PR; resolverlo queda para hablarlo con CORE-01. |
 | 3 | Nombres distintos: Core usa `externalRef`, `amountAtomic` y `vaultId`; la ruta actual `POST /v1/vault/disbursements` usa `reference`, `amount` (decimal) y `network`. | Los fixtures de INF-00 describen la ruta actual; migrar a los nombres de Core es una versión nueva de la ruta, no un cambio de INF-00. |
 | 4 | `AssetId` de Core es CAIP-19 (`eip155:<id>/erc20:0x…`) y solo acepta 43113, 43114 y 10143. | Los fixtures de INF-00 ya llevan `assetId` con ese formato y el test lo valida. Stellar queda fuera del contrato de pagos de Core. |
 | 5 | Core valida `gross = fee + net` pero no define redondeo. | INF-00 propone `fee = ceil(gross × feeBps / 10000)`; la suma sigue siendo válida para Core. La tarifa la decide producto. |
 | 6 | En el fixture de Core, `inspectionEnabled` de un `transfer` queda en `true` por defecto. | INF-00 propone todas las flags en `false` por defecto; decidir. |
 | 7 | `verified` es booleano en Core. | INF-00 lo adopta: «sin acta» se escribe `false` con la evidencia que falta. |
+| 8 | El vault admite y envía en la misma petición; Core separa `admissionEnabled` de `submissionEnabled`. | Documentado en la sección 4. Separarlas es un cambio de código, no de INF-00. |
+| 9 | `SPONSORED_QUOTA_EXHAUSTED` no aplica al vault actual. | Documentado en la sección 5. Si el vault usa cuota algún día, hay que decidirlo con CORE-01 y actualizar la prueba. |
+
+### Huecos de incertidumbre entre el vault y Core 0.2.0
+
+Transiciones reales del vault, cada una conducida por el servicio real en
+`inf-00-vault-behavior.test.ts`. `*` = `uncertain=true`. Estado de Core según la proyección de la sección 5.
+
+| Id | Vault | Core | ¿Core la admite? | Disparo |
+| --- | --- | --- | --- | --- |
+| T1 | `REQUESTED` → `SUBMITTED` | `PREPARED → SENT` | sí | el relayer acepta |
+| **T2** | `REQUESTED` → `REQUESTED*` | `PREPARED → UNCERTAIN` | **no** | el relayer no responde en el primer envío (hallazgo de SaulChoque) |
+| **T3** | `REQUESTED` → `CONFIRMED` | `PREPARED → SETTLED` | **no** | el id ya está pagado en cadena sin que el vault lo marcara incierto |
+| T4 | `REQUESTED` → `FAILED` | `PREPARED → FAILED` | sí | agota `maxAttempts` sin incertidumbre |
+| T5 | `SUBMITTED` → `SUBMITTED*` | `SENT → UNCERTAIN` | sí | minada sin el evento esperado |
+| T6 | `SUBMITTED` → `CONFIRMED` | `SENT → SETTLED` | sí | evento verificado |
+| **T7** | `SUBMITTED` → `REQUESTED` | `SENT → PREPARED` | **no** | el relayer informa fallo y el id sigue sin pagarse |
+| T8 | `REQUESTED*` → `SUBMITTED*` | `UNCERTAIN` (sin cambio) | n/a | reenvío aceptado tras la guarda |
+| T9 | `REQUESTED*` → `CONFIRMED` | `UNCERTAIN → SETTLED` | sí | el envío sin respuesta sí se minó |
+| T10 | `SUBMITTED*` → `CONFIRMED` | `UNCERTAIN → SETTLED` | sí | evento verificado tras la discrepancia |
+| T11 | `SUBMITTED*` → `REQUESTED*` | `UNCERTAIN` (sin cambio) | n/a | fallo del relayer tras un reenvío incierto |
+
+No es alcanzable `REQUESTED*` → `FAILED`: `retryLater` no abandona un pago incierto (lo fija el test
+«uncertain payouts are never given up» de `vault-service.test.ts`).
+
+**Decisión (opción C):** solo documentar. No se propone ni aplica ningún cambio a Core 0.2.0 ni a la
+proyección en este PR. Corrección de un error previo de este documento: el test original daba por
+cierto, sin comprobarlo, que `REQUESTED → CONFIRMED` solo ocurre con `uncertain=true`; T3 lo desmiente.
 
 Además: en la copia local de Core, `main` sigue en `0.1.0` y no contiene `4bc7b85` (PR Core #10 sin
 fusionar), mientras Infrastructure ya fija `0.2.0`.

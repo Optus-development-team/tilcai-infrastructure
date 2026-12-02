@@ -1,7 +1,7 @@
 {
   "schema": "tilcai-inf00-flows-v1",
   "status": "PROPOSED",
-  "note": "Cifras ilustrativas y direcciones sintéticas; ningún secreto ni dato real. La tarifa real la decide producto. availableToday se deriva de capabilities.json y no se puede forzar a true.",
+  "note": "Cifras ilustrativas y direcciones sintéticas; ningún secreto ni dato real. La tarifa real la decide producto. availableToday se deriva de capabilities.json y no se puede forzar a true. `expect` de cada caso se comprueba contra la API real en test/unit/inf-00-vault-behavior.test.ts.",
   "amountRule": {
     "unit": "USDC atómico (6 decimales en EVM), cadenas decimales sin signo; nunca number",
     "feeBps": "comisión en puntos básicos sobre bruto",
@@ -114,10 +114,42 @@
       },
       "expect": {
         "httpStatus": 201,
-        "state": "REQUESTED",
-        "amountAtomic": "9950000"
+        "state": "SUBMITTED",
+        "uncertain": false,
+        "amountAtomic": "9950000",
+        "submissionIdPresent": true,
+        "submitsSent": 1
       },
-      "assetId": "eip155:43113/erc20:0x5425890298aed601595a70AB815c96711a31Bc65"
+      "assetId": "eip155:43113/erc20:0x5425890298aed601595a70AB815c96711a31Bc65",
+      "alternatives": [
+        {
+          "when": "el relayer rechaza el primer intento (4xx)",
+          "relayer": "rejected",
+          "httpStatus": 201,
+          "state": "REQUESTED",
+          "uncertain": false,
+          "lastErrorPrefix": "DISBURSE_SUBMIT_REJECTED",
+          "submitsSent": 0
+        },
+        {
+          "when": "el relayer no responde (timeout o 5xx) y no llegó a enviar",
+          "relayer": "ambiguous",
+          "httpStatus": 201,
+          "state": "REQUESTED",
+          "uncertain": true,
+          "lastErrorPrefix": "DISBURSE_SUBMIT_FAILED",
+          "submitsSent": 0
+        },
+        {
+          "when": "el relayer no responde pero la transacción sí llegó y se minó",
+          "relayer": "lost",
+          "httpStatus": 201,
+          "state": "REQUESTED",
+          "uncertain": true,
+          "lastErrorPrefix": "DISBURSE_SUBMIT_FAILED",
+          "submitsSent": 1
+        }
+      ]
     },
     {
       "id": "onramp-bob-usdc-mainnet",
@@ -198,7 +230,11 @@
         }
       },
       "sponsoredOperations": 1,
-      "assetId": "eip155:43113/erc20:0x5425890298aed601595a70AB815c96711a31Bc65"
+      "assetId": "eip155:43113/erc20:0x5425890298aed601595a70AB815c96711a31Bc65",
+      "expectToday": {
+        "httpStatus": 404,
+        "why": "POST /v1/transfers no existe: transfer no está implementada en TilcAI"
+      }
     },
     {
       "id": "transfer-a-to-b-cchain-mainnet",
@@ -237,7 +273,12 @@
         }
       },
       "sponsoredOperations": 1,
-      "assetId": "eip155:43114/erc20:0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E"
+      "assetId": "eip155:43114/erc20:0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
+      "expectToday": {
+        "httpStatus": 404,
+        "why": "POST /v1/transfers no existe: transfer no está implementada en TilcAI"
+      }
     }
-  ]
+  ],
+  "admission": "POST /v1/vault/disbursements admite el pago Y lo envía al relayer en la misma petición (VaultDisbursementService.create → submit). El worker solo reintenta y concilia."
 }

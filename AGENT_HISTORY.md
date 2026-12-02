@@ -5306,3 +5306,65 @@ Hora aproximada: la entrada original se perdió cuando una herramienta reformate
 También se comprobó con `gh`: INF-07 no existe (la numeración salta de INF-06 a INF-08); los PR #43 a #46 de TilcAI/tilcai-infrastructure están fusionados desde el 2026-11-04; el PR #76 y el PR Core #10 siguen abiertos. `docs/inf-00-inventario.md` se actualizó con eso. `gh` solo se usó para leer.
 
 Pendiente: lectura de la instancia desplegada, decisión de tarifa, nueva fecha de cierre, revisión de SaulChoque.
+
+
+## 2026-12-02T16:01:37Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> si has el commid habri el pr y revision por saul
+
+### Salida
+
+Se creó el commit `0ae290a` solo con los archivos de INF-00 y se subió la rama `docs/inf-00-contrato-compartido`. Se abrió el PR #13 hacia `main` (https://github.com/Optus-development-team/tilcai-infrastructure/pull/13), con revisión solicitada a SaulChoque y `Refs #1` (no cierra la issue). Antes se comprobó que typecheck, lint y 334/334 pruebas pasan (con Core 0.2.0 construido desde `4bc7b85`, no el tarball publicado) y que no hay secretos en lo que se sube.
+
+Incidente: a las 11:56 (UTC−4) una herramienta externa reformateó `AGENT_HISTORY.md` completo en el árbol de trabajo (enlaces, escapes, líneas en blanco, CRLF) y borró una de las entradas de esta rama. Para no reescribir miles de líneas de historial ajeno, se restauró el archivo desde `HEAD` y se volvieron a añadir las tres entradas propias; la tercera se reconstruyó con hora aproximada. Una copia del archivo reformateado quedó en la carpeta temporal del sistema.
+
+Pendiente: lectura de la instancia desplegada, decisión de tarifa y de fecha de cierre, revisión de SaulChoque. Esta entrada y la siguiente salen con el próximo commit.
+
+
+## 2026-12-02T16:01:37Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> eso si no subas mi worktree que  esta en la carpeta de claude
+
+### Salida
+
+Confirmado: solo se subió la rama `docs/inf-00-contrato-compartido`. La rama del worktree de INF-01 (`worktree-inf-01-business-vaults`) no existe en el remoto, el PR #13 no incluye ningún archivo de `.claude/` y el worktree sigue local y sin tocar.
+
+## 2026-12-02T18:45:00Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ya saul reviso y esta en https://github.com/Optus-development-team/tilcai-infrastructure/pull/13#issuecomment-7353215108 planifiquemos lo que nos comento de lo que falto y errores a coregir
+
+### Salida
+
+Plan de corrección de los tres puntos de SaulChoque en el PR #13: (1) el fixture decía `REQUESTED` pero la API devuelve `201 / SUBMITTED` porque el `POST` admite y envía en la misma petición; (2) faltaban incompatibilidades con Core 0.2.0 en las transiciones de incertidumbre, no solo `SENT→PREPARED`; (3) `SPONSORED_QUOTA_EXHAUSTED` es de crosschain, no del vault. Para los huecos con Core se ofreció A/B/C y se eligió C (solo documentar).
+
+## 2026-12-02T19:21:44Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ok continua con las coreciones y tomaremos lo que es el inciciso c solo documentar
+
+### Salida
+
+Correcciones aplicadas (commit local, sin push): fixture `flows.json` con `201 / SUBMITTED` y tres alternativas (rechazo, sin respuesta, respuesta perdida); tabla de la sección 4 corregida (admisión y primer envío son una petición); cuota acotada a crosschain y fijada con un test; 11 transiciones de `(state, uncertain)` modeladas y conducidas con el servicio real; tres huecos con Core documentados (`PREPARED→UNCERTAIN`, `PREPARED→SETTLED`, `SENT→PREPARED`) sin cambiar Core. Se retiró el caso especial erróneo `REQUESTED→CONFIRMED = UNCERTAIN→SETTLED`. Nuevo test `test/unit/inf-00-vault-behavior.test.ts` (7 pruebas; comprobado por mutación). `typecheck` y `lint` limpios, 341/341 pruebas con Core 0.2.0 construido localmente.

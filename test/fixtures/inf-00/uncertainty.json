@@ -4,9 +4,9 @@
   "note": "La forma de `disbursement` es la de publicDisbursement en src/apps/api/server.ts; el test la compara con el código. Hashes y direcciones sintéticos.",
   "disbursements": [
     {
-      "case": "accepted-not-sent",
+      "case": "admitted-first-send-not-accepted",
       "fundsMayHaveMoved": false,
-      "clientAction": "esperar y consultar GET /v1/vault/disbursements/:id; no crear otro pago",
+      "clientAction": "el relayer no aceptó el primer envío (rechazo 4xx) y el worker lo reintenta; consultar GET /v1/vault/disbursements/:id; no crear otro pago",
       "disbursement": {
         "id": "vault_disb_demo_requested",
         "state": "REQUESTED",
@@ -145,14 +145,16 @@
       "errorCode": "SERVICE_UNAVAILABLE",
       "httpStatus": 503,
       "reserved": false,
-      "clientAction": "repetir la admisión con la misma clave: se lee un snapshot nuevo"
+      "clientAction": "repetir la admisión con la misma clave: se lee un snapshot nuevo",
+      "trigger": null
     },
     {
       "case": "same-key-different-payload",
       "errorCode": "IDEMPOTENCY_CONFLICT",
       "httpStatus": 409,
       "reserved": false,
-      "clientAction": "no reintentar; es un error del cliente"
+      "clientAction": "no reintentar; es un error del cliente",
+      "trigger": "replayWithOtherAmount"
     },
     {
       "case": "same-key-same-payload",
@@ -160,36 +162,217 @@
       "httpStatus": 200,
       "replayed": true,
       "reserved": true,
-      "clientAction": "usar el registro existente"
+      "clientAction": "usar el registro existente",
+      "trigger": "replay"
     },
     {
       "case": "above-vault-limit",
       "errorCode": "PAYMENT_LIMIT",
       "httpStatus": 422,
       "reserved": false,
-      "clientAction": "reducir el monto o esperar al día UTC siguiente"
+      "clientAction": "reducir el monto o esperar al día UTC siguiente",
+      "trigger": "amount:150"
     },
     {
       "case": "vault-without-funds",
       "errorCode": "BUDGET",
       "httpStatus": 422,
       "reserved": false,
-      "clientAction": "avisar a operación; no reintentar en bucle"
+      "clientAction": "avisar a operación; no reintentar en bucle",
+      "trigger": "balance:1"
     },
     {
       "case": "vault-paused",
       "errorCode": "PAUSED",
       "httpStatus": 422,
       "reserved": false,
-      "clientAction": "esperar a que operación reanude"
+      "clientAction": "esperar a que operación reanude",
+      "trigger": "paused"
     }
   ],
   "coreStateRule": "uncertain=true → UNCERTAIN; si no: REQUESTED→PREPARED, SUBMITTED→SENT, CONFIRMED→SETTLED, FAILED→FAILED (PROPUESTO: Core define PAYMENT_TRANSITIONS y el vault de Infrastructure aún no usa estos nombres)",
-  "coreGraphGaps": [
+  "quota": {
+    "appliesToVault": false,
+    "note": "SPONSORED_QUOTA_EXHAUSTED solo existe en crosschain/service.ts (pagos crosschain). El vault actual no consume ni valida cuota: con quota_sponsored_ops_per_day=0 el desembolso sigue dando 201/SUBMITTED. Cualquier cuota para el vault es una política FUTURA, no implementada. El test lo fija."
+  },
+  "vaultTransitions": [
     {
-      "vaultEdge": "SUBMITTED→REQUESTED",
-      "coreEdge": "SENT→PREPARED",
-      "why": "el vault vuelve a REQUESTED cuando el envío falló y el id sigue sin pagarse (domain.ts); PAYMENT_TRANSITIONS de Core 0.2.0 no admite reintentar desde SENT"
+      "id": "T1",
+      "from": {
+        "state": "REQUESTED",
+        "uncertain": false
+      },
+      "to": {
+        "state": "SUBMITTED",
+        "uncertain": false
+      },
+      "trigger": "POST admite y el relayer acepta (autoMine apagado)",
+      "evidence": "service.ts create → submit → move SUBMITTED",
+      "allowedByCore": true
+    },
+    {
+      "id": "T2",
+      "from": {
+        "state": "REQUESTED",
+        "uncertain": false
+      },
+      "to": {
+        "state": "REQUESTED",
+        "uncertain": true
+      },
+      "trigger": "el relayer no responde en el primer envío",
+      "evidence": "service.ts submit → reschedule uncertain",
+      "allowedByCore": false
+    },
+    {
+      "id": "T3",
+      "from": {
+        "state": "REQUESTED",
+        "uncertain": false
+      },
+      "to": {
+        "state": "CONFIRMED",
+        "uncertain": false
+      },
+      "trigger": "el id ya está pagado en cadena sin que el vault lo marcara incierto",
+      "evidence": "service.ts stepRequested → confirmFromChain",
+      "allowedByCore": false
+    },
+    {
+      "id": "T4",
+      "from": {
+        "state": "REQUESTED",
+        "uncertain": false
+      },
+      "to": {
+        "state": "FAILED",
+        "uncertain": false
+      },
+      "trigger": "agota intentos (maxAttempts) sin incertidumbre",
+      "evidence": "service.ts retryLater → move FAILED",
+      "allowedByCore": true
+    },
+    {
+      "id": "T5",
+      "from": {
+        "state": "SUBMITTED",
+        "uncertain": false
+      },
+      "to": {
+        "state": "SUBMITTED",
+        "uncertain": true
+      },
+      "trigger": "minada sin el evento Disbursed esperado",
+      "evidence": "service.ts stepSubmitted → DISBURSED_EVENT_MISMATCH",
+      "allowedByCore": true
+    },
+    {
+      "id": "T6",
+      "from": {
+        "state": "SUBMITTED",
+        "uncertain": false
+      },
+      "to": {
+        "state": "CONFIRMED",
+        "uncertain": false
+      },
+      "trigger": "evento Disbursed verificado",
+      "evidence": "service.ts stepSubmitted → move CONFIRMED",
+      "allowedByCore": true
+    },
+    {
+      "id": "T7",
+      "from": {
+        "state": "SUBMITTED",
+        "uncertain": false
+      },
+      "to": {
+        "state": "REQUESTED",
+        "uncertain": false
+      },
+      "trigger": "el relayer informa fallo y el id sigue sin pagarse",
+      "evidence": "service.ts afterFailedSubmission → move REQUESTED",
+      "allowedByCore": false
+    },
+    {
+      "id": "T8",
+      "from": {
+        "state": "REQUESTED",
+        "uncertain": true
+      },
+      "to": {
+        "state": "SUBMITTED",
+        "uncertain": true
+      },
+      "trigger": "pasada la guarda, el reenvío es aceptado; la incertidumbre persiste hasta un estado final",
+      "evidence": "service.ts move conserva uncertain salvo en estados finales",
+      "allowedByCore": null
+    },
+    {
+      "id": "T9",
+      "from": {
+        "state": "REQUESTED",
+        "uncertain": true
+      },
+      "to": {
+        "state": "CONFIRMED",
+        "uncertain": false
+      },
+      "trigger": "el envío sin respuesta sí se minó",
+      "evidence": "service.ts stepRequested → confirmFromChain",
+      "allowedByCore": true
+    },
+    {
+      "id": "T10",
+      "from": {
+        "state": "SUBMITTED",
+        "uncertain": true
+      },
+      "to": {
+        "state": "CONFIRMED",
+        "uncertain": false
+      },
+      "trigger": "se verifica el evento tras la discrepancia",
+      "evidence": "service.ts stepSubmitted → move CONFIRMED",
+      "allowedByCore": true
+    },
+    {
+      "id": "T11",
+      "from": {
+        "state": "SUBMITTED",
+        "uncertain": true
+      },
+      "to": {
+        "state": "REQUESTED",
+        "uncertain": true
+      },
+      "trigger": "el relayer informa fallo tras un reenvío incierto",
+      "evidence": "service.ts afterFailedSubmission conserva uncertain",
+      "allowedByCore": null
     }
-  ]
+  ],
+  "coreGaps": [
+    {
+      "transition": "T2",
+      "coreEdge": "PREPARED→UNCERTAIN",
+      "why": "Core solo admite UNCERTAIN desde SENT; el vault marca incierto un envío que nunca tuvo submissionId (hallazgo de SaulChoque en la revisión del PR #13)"
+    },
+    {
+      "transition": "T3",
+      "coreEdge": "PREPARED→SETTLED",
+      "why": "stepRequested comprueba primero si el id ya está pagado, sin mirar uncertain; Core solo llega a SETTLED desde SENT o UNCERTAIN"
+    },
+    {
+      "transition": "T7",
+      "coreEdge": "SENT→PREPARED",
+      "why": "el vault reintenta tras un fallo del relayer volviendo a REQUESTED; PAYMENT_TRANSITIONS de Core no admite reintentar desde SENT"
+    }
+  ],
+  "unreachable": [
+    {
+      "vaultEdge": "REQUESTED(uncertain)→FAILED",
+      "why": "retryLater no pasa a FAILED si uncertain=true; lo fija el test existente «uncertain payouts are never given up» en vault-service.test.ts"
+    }
+  ],
+  "decision": "OPCIÓN C (acordada con JHAMILCALI): solo documentar. No se propone ni se aplica ningún cambio a Core 0.2.0 ni a la proyección en este PR; resolver los tres huecos queda para una conversación con CORE-01."
 }
