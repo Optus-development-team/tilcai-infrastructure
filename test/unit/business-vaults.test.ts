@@ -166,6 +166,29 @@ test("registration requires an active existing tenant, but suspended tenants can
   await assert.rejects(vaults.retireVault("missing"), detail(/vault not found/));
 });
 
+test("a vault imported by the historical backfill remains legacy-owned even after retirement", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec("PRAGMA foreign_keys = ON");
+  migrate(db, 11);
+  db.prepare(`INSERT INTO vault_disbursements
+    (id,state,network,vault,to_address,amount_atomic,idempotency_key,request_hash,from_block,next_check_at,created_at,updated_at)
+    VALUES ('legacy-fixture','CONFIRMED','eip155:43113',?,?,'1','legacy-fixture','fixture','1','x','2026-01-01T00:00:00.000Z','x')`)
+    .run(ADDRESS_A, ADDRESS_B);
+  migrate(db);
+  const tenants = new SqliteTenantRegistry(db);
+  const tenant = await tenants.createTenant({ name: "New exclusive vault fixture" });
+  const vaults = new SqliteBusinessVaultAdmin(db);
+  const legacy = db.prepare("SELECT id, asset_id FROM business_vaults").get()!;
+  const input: BusinessVaultInput = { tenantId: tenant.id, environment: "testnet", network: "eip155:43113", assetId: String(legacy.asset_id), address: ADDRESS_A, evidence: EVIDENCE };
+  await assert.rejects(vaults.addVault(input), detail(/another tenant/));
+  await vaults.retireVault(String(legacy.id));
+  await assert.rejects(vaults.addVault(input), detail(/including retired/));
+  const exclusive = await vaults.addVault({ ...input, address: ADDRESS_B });
+  assert.equal(exclusive.tenantId, tenant.id);
+  assert.equal(db.prepare("SELECT tenant_id FROM business_vaults WHERE id = ?").get(legacy.id!)!.tenant_id, "tenant_legacy");
+});
+
 test("evidence must be an unverified JSON object containing no credentials", async (t) => {
   const { vaults, input } = await harness(t);
   for (const evidence of [undefined, null, [], "text", { verified: true }, { verified: "false" },

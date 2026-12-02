@@ -104,6 +104,8 @@ Evidence must be a JSON object of public audit metadata. Registration adds `veri
 `verified:true`: verification belongs to INF-05. Credentials and recognizable secrets are rejected; operators must
 only supply non-secret references. CLI output never echoes the evidence object. No real Optipagos vault address is
 seeded: its actual C-Chain registration requires a human operator with the real address and evidence.
+A network/address imported under `tenant_legacy` by the historical backfill cannot be reassigned to another
+tenant, even after retirement. An exclusive business vault (including Optipagos on C-Chain) needs a new address.
 
 ## Tests
 
