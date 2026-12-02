@@ -5218,3 +5218,27 @@ Implementados contratos Solana experimentales, identidad case-sensitive, cliente
 ### Salida
 
 Se implementó el piloto de emisión Solana Devnet autenticado por tenant. La prueba del API finalizó SCA + ATA mediante el fork y comprobó firmas e idempotencia. La rampa expone una estimación indicativa BOB→USDC con destino ATA. El plugin x402 activo no anuncia Solana. Pendientes el acceso privado persistente al relayer desde producción, la habilitación del tenant Willfolks, el cobro y payout de rampa, y un facilitador SVM exact v2. Contrato y evidencia en docs/solana-willfolks-pilot.md y Notion Dev Docs.
+
+
+## 2026-12-02T06:05:35Z · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d
+- **Rama:** main
+- **Repositorios:** TilcAI/tilcai-core; Optus-development-team/tilcai-infrastructure; Optus-development-team/tilcai-sdk
+
+### Prompt
+
+> una vez implementado y testeado haz la PR y, publica, fija la referencia en los forks y notifica a JHAMILCALI
+
+### Salida
+
+Listo:
+
+- [PR Core #10](https://github.com/TilcAI/tilcai-core/pull/10) creada.
+- **Core 0.2.0 publicado** mediante el [workflow oficial](https://github.com/TilcAI/tilcai-core/actions/runs/46822191930).
+- Referencia exacta fijada en `main` de ambos forks; PR de retorno: [Infrastructure #76](https://github.com/TilcAI/tilcai-infrastructure/pull/76) y [SDK #2](https://github.com/TilcAI/tilcai-sdk/pull/2).
+- [JHAMILCALI notificado](https://github.com/TilcAI/tilcai-core/pull/10#issuecomment-7336819500).
+
+Pruebas: **58 Core, 325 Infrastructure y 87 SDK** correctas; SDK también probado con Node 20 y 22. CI de Core e Infrastructure correcto; el CI del SDK omite PR externas por su configuración.
+
+Queda pendiente la revisión conjunta de fixtures con INF-00. Las PR y las issues siguen abiertas.
