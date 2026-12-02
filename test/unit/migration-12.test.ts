@@ -174,14 +174,31 @@ test("a pre-tenant database with vault history also upgrades without rewriting t
   assert.equal(db.prepare("SELECT tenant_id FROM business_vaults").get()!.tenant_id, "tenant_legacy");
 });
 
-test("a failed backfill rolls back all migration-12 schema and keeps old rows available for repair", (t) => {
+test("malformed historical vaults are skipped without blocking valid imports or changing old rows", (t) => {
   const db = previousDb(t);
-  disbursement(db, "malformed-historical-vault", "eip155:43113", "");
+  for (const [id, address] of [
+    ["empty", ""], ["short", "0xfa"], ["non-hex", `0x${"g".repeat(40)}`], ["wrong-prefix", `zz${"a".repeat(40)}`],
+  ]) disbursement(db, id!, "eip155:43113", address!);
+  disbursement(db, "valid", "eip155:43113", ADDRESS_A);
   const before = snapshot(db);
-  assert.throws(() => migrate(db), /CHECK constraint failed/);
+  migrate(db);
   assert.deepEqual(snapshot(db), before);
-  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'business_vaults'").get()!.n, 0);
-  assert.equal(db.prepare("SELECT max(id) AS id FROM schema_migrations").get()!.id, 11);
+  assert.deepEqual(db.prepare("SELECT address FROM business_vaults").all().map((r) => r.address), [ADDRESS_A]);
+  assert.equal(db.prepare("SELECT max(id) AS id FROM schema_migrations").get()!.id, 12);
+});
+
+test("historical timestamps in the future cannot block retirement or migration startup", (t) => {
+  const db = previousDb(t);
+  disbursement(db, "future-retired", "eip155:43113", ADDRESS_A, "2099-01-01T00:00:00.000Z");
+  disbursement(db, "future-active", "eip155:43113", ADDRESS_B, "2099-01-02T00:00:00.000Z");
+  const before = snapshot(db);
+  migrate(db);
+  assert.deepEqual(snapshot(db), before);
+  const retired = db.prepare("SELECT * FROM business_vaults WHERE status = 'RETIRED'").get()!;
+  assert.equal(retired.address, ADDRESS_A);
+  assert.ok(String(retired.retired_at) >= String(retired.created_at));
+  assert.equal(retired.retired_at, "2099-01-01T00:00:00.000Z");
+  assert.equal(db.prepare("SELECT address FROM business_vaults WHERE status = 'ACTIVE'").get()!.address, ADDRESS_B);
 });
 
 function registered(db: DatabaseSync, id: string, overrides: Row = {}, replace = false) {

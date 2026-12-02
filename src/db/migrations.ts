@@ -574,11 +574,12 @@ BEGIN SELECT RAISE(ABORT, 'business_vaults must be retired, not deleted'); END;
 -- Historical rows do not store asset/environment. Infer only the three EVM USDC mappings from
 -- src/config/networks.ts; this is metadata, never on-chain verification. Other networks stay untouched.
 -- Latest observed address is ACTIVE; earlier addresses remain as RETIRED versions. Retirement time is
--- the registry import time, not an assertion about when the contract stopped being used on-chain.
+-- at least the import time and last observation (tolerates clock skew), not an on-chain retirement date.
 WITH pairs AS (
   SELECT network, lower(vault) AS address, min(created_at) AS first_seen_at, max(created_at) AS last_seen_at
   FROM vault_disbursements
   WHERE network IN ('eip155:43113', 'eip155:43114', 'eip155:10143')
+    AND length(vault) = 42 AND vault GLOB '0x*' AND substr(vault, 3) NOT GLOB '*[^0-9a-fA-F]*'
   GROUP BY network, lower(vault)
 ), mapped AS (
   SELECT *, CASE network WHEN 'eip155:43114' THEN 'mainnet' ELSE 'testnet' END AS environment,
@@ -599,7 +600,7 @@ SELECT 'business_vault_legacy:' || network || ':' || address, 'tenant_legacy', e
   address, version, CASE WHEN version = versions THEN 'ACTIVE' ELSE 'RETIRED' END, NULL,
   json_object('source', 'backfill', 'inferred', json('true'), 'verified', json('false'),
               'assetSource', 'src/config/networks.ts', 'lastSeenAt', last_seen_at),
-  first_seen_at, CASE WHEN version < versions THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') ELSE NULL END
+  first_seen_at, CASE WHEN version < versions THEN max(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), last_seen_at) ELSE NULL END
 FROM ranked r
 WHERE NOT EXISTS (SELECT 1 FROM business_vaults v WHERE v.network = r.network AND lower(v.address) = r.address);
 `,
