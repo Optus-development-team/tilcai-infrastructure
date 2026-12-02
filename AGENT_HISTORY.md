@@ -5424,3 +5424,24 @@ INF-00 (#1) sigue abierta. Hecho: fixtures PROPOSED, contrato, inventario repo-d
 ### Salida
 
 Revisado: las 5308 líneas de `AGENT_HISTORY.md` que había en `0ae290a` están idénticas y `HEAD` (`3324aa2`) es prefijo exacto del archivo actual: ningún commit borró ni reformateó nada, solo se añadió al final. Se añadieron las entradas que faltaban (las dos anteriores y esta). Dos correcciones que, por ser el archivo solo de añadir, se registran aquí y no se editan arriba: (1) las dos entradas del 16:01:37Z comparten hora; la segunda («eso si no subas mi worktree…») llegó después, a hora no registrada; (2) la entrada de las 19:35:25Z dice que se «envió» el traspaso al agente `mis`: quedó retenido por el modo de permisos de esa sesión y se entregó al ser aprobado; que lo haya leído no está confirmado. Las entradas siguen sin commitear: salen con el próximo commit.
+
+
+## 2026-12-02T21:56:27Z · SaulChoque · Codex · GPT-6.1 Sol
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** tilcai-infrastructure, tilcai-core
+
+### Prompt
+
+> Modifica la pr [https://github.com/Optus-development-team/tilcai-infrastructure/pull/13](https://github.com/Optus-development-team/tilcai-infrastructure/pull/13) para cumplir con los nuevos cambios de contratos en core (recuerda actualizar y quitar implementaciones legacy y solo actualizar a laver mas moderna), actualiza los cambios de jhamil y testea la PR
+
+### Salida
+
+Actualicé y subí la [PR #13](https://github.com/Optus-development-team/tilcai-infrastructure/pull/13) a **Core 0.3.0**, eliminando el contrato legacy y adaptando API, worker, persistencia y fixtures.
+
+- Validación local: **354 pruebas unitarias y 10 auxiliares** correctas; tipos y lint limpios.
+- [Notion](https://www.notion.so/4292dc79a42581f6b3c0c6ffd796bcf7) actualizado y Jhamil notificado.
+- **CI remoto bloqueado:** `403` al descargar el paquete privado desde el fork.
+
+Antes de desplegar, debe conciliarse y archivarse el ledger anterior.

@@ -19,3 +19,9 @@ Contrato y cambios reales: [INF-00](inf-00-contrato.md). La API anterior no est�
 Los fixtures PROPOSED y las pruebas offline no acreditan un despliegue ni una tarifa aprobada.
 
 Verificación local: Node 24.23.0, 354/354 pruebas unitarias, 5/5 Python y 5/5 evidencia Soroban. Lint, typecheck y diff --check correctos. No se ejecutaron transacciones ni lecturas de una instancia desplegada.
+
+## CI remoto del fork
+
+La [ejecución 46983470059](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/46983470059) sobre `80279e3038d27b88599a46f01c4f357e961cc4b7` falló en `npm ci`: GitHub Packages respondió **403 permission_denied** al token/instalación del fork al descargar `@tilcai/core@0.3.0`. Las pruebas remotas no se ejecutaron y el build de imagen quedó omitido. Se requiere acceso de lectura al paquete privado para ese fork o una credencial de CI adecuada. No se cambió la integridad ni se expuso el paquete para eludir el permiso. La validación local documentada arriba sí pasó con el tarball oficial.
+
+[Documentación técnica en Notion](https://www.notion.so/4292dc79a42581f6b3c0c6ffd796bcf7).
