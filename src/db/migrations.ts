@@ -495,4 +495,113 @@ CREATE TRIGGER vault_events_immutable_delete BEFORE DELETE ON vault_payment_even
 BEGIN SELECT RAISE(ABORT,'vault events are append-only'); END;
 `,
   },
+  {
+    // INF-01: registry only. Payment admission and reconciliation keep using their existing configuration.
+    id: 13,
+    sql: `
+CREATE TABLE business_vaults (
+  id TEXT PRIMARY KEY NOT NULL,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id),
+  environment TEXT NOT NULL CHECK (environment IN ('testnet','mainnet')),
+  network TEXT NOT NULL CHECK (
+    instr(network, ':') BETWEEN 4 AND 9
+    AND substr(network, 1, instr(network, ':') - 1) NOT GLOB '*[^a-z0-9-]*'
+    AND length(substr(network, instr(network, ':') + 1)) BETWEEN 1 AND 32
+    AND substr(network, instr(network, ':') + 1) NOT GLOB '*[^a-zA-Z0-9_-]*'
+  ),
+  asset_id TEXT NOT NULL CHECK (
+    substr(asset_id, 1, length(network) + 1) = network || '/'
+    AND instr(substr(asset_id, length(network) + 2), ':') > 1
+    AND length(asset_id) > length(network) + 3
+    AND (network NOT LIKE 'eip155:%' OR asset_id = lower(asset_id))
+  ),
+  address TEXT NOT NULL CHECK (length(trim(address)) > 0),
+  version INTEGER NOT NULL CHECK (typeof(version) = 'integer' AND version > 0),
+  status TEXT NOT NULL CHECK (status IN ('ACTIVE','RETIRED')),
+  relayer_id TEXT,
+  evidence_json TEXT NOT NULL CHECK (json_valid(evidence_json) AND json_type(evidence_json) = 'object'),
+  created_at TEXT NOT NULL,
+  retired_at TEXT,
+  CHECK ((status = 'ACTIVE' AND retired_at IS NULL)
+    OR (status = 'RETIRED' AND retired_at IS NOT NULL AND retired_at >= created_at))
+);
+CREATE UNIQUE INDEX ux_business_vaults_active
+  ON business_vaults(tenant_id, environment, network, asset_id) WHERE status = 'ACTIVE';
+CREATE UNIQUE INDEX ux_business_vaults_version
+  ON business_vaults(tenant_id, environment, network, asset_id, version);
+CREATE INDEX ix_business_vaults_address ON business_vaults(
+  network, CASE WHEN network LIKE 'eip155:%' THEN lower(address) ELSE address END
+);
+
+-- Ownership covers every environment, asset and retired version. EVM folds case; base58 does not.
+CREATE TRIGGER trg_business_vaults_owner BEFORE INSERT ON business_vaults
+WHEN EXISTS (
+  SELECT 1 FROM business_vaults v WHERE v.network = NEW.network AND v.tenant_id <> NEW.tenant_id
+    AND (CASE WHEN NEW.network LIKE 'eip155:%' THEN lower(v.address) = lower(NEW.address)
+              ELSE v.address = NEW.address END)
+)
+BEGIN SELECT RAISE(ABORT, 'business_vaults address belongs to another tenant'); END;
+
+-- Guard before conflict resolution too: INSERT OR REPLACE must never erase an old version.
+CREATE TRIGGER trg_business_vaults_preserve BEFORE INSERT ON business_vaults
+BEGIN
+  SELECT RAISE(ABORT, 'business_vaults id already exists')
+    WHERE EXISTS (SELECT 1 FROM business_vaults WHERE id = NEW.id);
+  SELECT RAISE(ABORT, 'business_vaults version already exists') WHERE EXISTS (
+    SELECT 1 FROM business_vaults WHERE tenant_id = NEW.tenant_id AND environment = NEW.environment
+      AND network = NEW.network AND asset_id = NEW.asset_id AND version = NEW.version
+  );
+  SELECT RAISE(ABORT, 'business_vaults already has an active vault') WHERE NEW.status = 'ACTIVE' AND EXISTS (
+    SELECT 1 FROM business_vaults WHERE tenant_id = NEW.tenant_id AND environment = NEW.environment
+      AND network = NEW.network AND asset_id = NEW.asset_id AND status = 'ACTIVE'
+  );
+END;
+
+CREATE TRIGGER trg_business_vaults_identity BEFORE UPDATE ON business_vaults
+WHEN NEW.id IS NOT OLD.id OR NEW.tenant_id IS NOT OLD.tenant_id OR NEW.environment IS NOT OLD.environment
+  OR NEW.network IS NOT OLD.network OR NEW.asset_id IS NOT OLD.asset_id OR NEW.address IS NOT OLD.address
+  OR NEW.version IS NOT OLD.version OR NEW.created_at IS NOT OLD.created_at
+BEGIN SELECT RAISE(ABORT, 'business_vaults identity is immutable'); END;
+CREATE TRIGGER trg_business_vaults_status BEFORE UPDATE ON business_vaults
+WHEN (NEW.status IS NOT OLD.status AND NOT (OLD.status = 'ACTIVE' AND NEW.status = 'RETIRED'))
+  OR (NEW.retired_at IS NOT OLD.retired_at
+      AND NOT (OLD.status = 'ACTIVE' AND NEW.status = 'RETIRED' AND NEW.retired_at IS NOT NULL))
+BEGIN SELECT RAISE(ABORT, 'business_vaults may only retire an active vault'); END;
+CREATE TRIGGER trg_business_vaults_no_delete BEFORE DELETE ON business_vaults
+BEGIN SELECT RAISE(ABORT, 'business_vaults must be retired, not deleted'); END;
+
+-- BEGIN INF-01 BACKFILL (safe to repeat independently of schema creation).
+-- Historical rows do not store asset/environment. Infer only the three EVM USDC mappings from
+-- src/config/networks.ts; this is metadata, never on-chain verification. Other networks stay untouched.
+-- Latest observed address is ACTIVE; earlier addresses remain as RETIRED versions. Retirement time is
+-- the registry import time, not an assertion about when the contract stopped being used on-chain.
+WITH pairs AS (
+  SELECT network, lower(vault) AS address, min(created_at) AS first_seen_at, max(created_at) AS last_seen_at
+  FROM vault_disbursements
+  WHERE network IN ('eip155:43113', 'eip155:43114', 'eip155:10143')
+  GROUP BY network, lower(vault)
+), mapped AS (
+  SELECT *, CASE network WHEN 'eip155:43114' THEN 'mainnet' ELSE 'testnet' END AS environment,
+    CASE network
+      WHEN 'eip155:43113' THEN 'eip155:43113/erc20:0x5425890298aed601595a70ab815c96711a31bc65'
+      WHEN 'eip155:43114' THEN 'eip155:43114/erc20:0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'
+      WHEN 'eip155:10143' THEN 'eip155:10143/erc20:0x534b2f3a21130d7a60830c2df862319e593943a3'
+    END AS asset_id
+  FROM pairs
+), ranked AS (
+  SELECT *, row_number() OVER (PARTITION BY environment, network, asset_id ORDER BY last_seen_at, address) AS version,
+    count(*) OVER (PARTITION BY environment, network, asset_id) AS versions
+  FROM mapped
+)
+INSERT INTO business_vaults
+  (id, tenant_id, environment, network, asset_id, address, version, status, relayer_id, evidence_json, created_at, retired_at)
+SELECT 'business_vault_legacy:' || network || ':' || address, 'tenant_legacy', environment, network, asset_id,
+  address, version, CASE WHEN version = versions THEN 'ACTIVE' ELSE 'RETIRED' END, NULL,
+  json_object('source', 'backfill', 'inferred', json('true'), 'verified', json('false'),
+              'assetSource', 'src/config/networks.ts', 'lastSeenAt', last_seen_at),
+  first_seen_at, CASE WHEN version < versions THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') ELSE NULL END
+FROM ranked r
+WHERE NOT EXISTS (SELECT 1 FROM business_vaults v WHERE v.network = r.network AND lower(v.address) = r.address);
+`,
+  },
 ];
