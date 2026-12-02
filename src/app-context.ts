@@ -43,6 +43,7 @@ import { SqliteDelegationRepository, SqliteSmartAccountRepository } from "./modu
 import { AccountService } from "./modules/accounts/service.ts";
 import type { TenantAdmin, TenantId, TenantRegistry } from "./modules/tenants/ports.ts";
 import { SqliteTenantRegistry } from "./modules/tenants/registry.ts";
+import { syncLegacyVaults } from "./modules/tenants/business-vaults-sync.ts";
 
 import { createFxService } from "./modules/fx/providers.ts";
 import type { FxService } from "./modules/fx/service.ts";
@@ -118,6 +119,15 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
     log.error("could not sync TILCAI_API_KEYS with the legacy tenant", { error: e instanceof Error ? e.message : String(e) });
     db.close();
     throw new Error("TILCAI_API_KEYS could not be synced with the legacy tenant; refusing to start", { cause: e });
+  }
+
+  if (env.BUSINESS_VAULTS_ENABLED) {
+    try {
+      log.info("legacy vault registry synced", { ...syncLegacyVaults(db, env) });
+    } catch {
+      // Optional metadata must not block the existing services; never log configuration or raw errors.
+      log.error("optional legacy vault registry sync failed; continuing startup");
+    }
   }
 
   const accounts = new SqliteSmartAccountRepository(db, systemClock);

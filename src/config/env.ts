@@ -30,6 +30,8 @@ const schema = z.object({
   TILCAI_ENV: z.enum(["testnet", "mainnet"]).default("testnet"),
   /** Second, explicit switch: a mainnet process is read-only (quotes, status) until this is true. */
   MAINNET_TRANSACTIONS_ENABLED: flag,
+  /** Optional registry import only; never enables a payment capability. */
+  BUSINESS_VAULTS_ENABLED: flag,
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 
   // FX market data is shared by mainnet and testnet, credentials stay server-side.
