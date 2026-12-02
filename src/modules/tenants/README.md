@@ -144,6 +144,12 @@ GROUP BY network;
 The migration fixtures cover two omitted non-EVM rows (Stellar and an unknown network), plus four malformed
 EVM rows in a separate case; these are test counts, not instance measurements.
 
+**Rollback.** Migration 12 is additive and the flag defaults to off. Payment code never reads this registry,
+so returning to the preceding code version requires no database change: the old version ignores the extra
+table. Removing the registry (its triggers, then the table) would be a manual operation on a restored copy,
+never part of a deployment. Production database recovery uses a backup, following the existing
+[deployment and restore documentation](../../../deploy/README.md); this change adds no production DROP step.
+
 ## Tests
 
 `test/unit/repository-sqlite.test.ts` runs `test/support/repository-contract.ts`, written only against the
