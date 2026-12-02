@@ -5368,3 +5368,59 @@ Plan de corrección de los tres puntos de SaulChoque en el PR #13: (1) el fixtur
 ### Salida
 
 Correcciones aplicadas (commit local, sin push): fixture `flows.json` con `201 / SUBMITTED` y tres alternativas (rechazo, sin respuesta, respuesta perdida); tabla de la sección 4 corregida (admisión y primer envío son una petición); cuota acotada a crosschain y fijada con un test; 11 transiciones de `(state, uncertain)` modeladas y conducidas con el servicio real; tres huecos con Core documentados (`PREPARED→UNCERTAIN`, `PREPARED→SETTLED`, `SENT→PREPARED`) sin cambiar Core. Se retiró el caso especial erróneo `REQUESTED→CONFIRMED = UNCERTAIN→SETTLED`. Nuevo test `test/unit/inf-00-vault-behavior.test.ts` (7 pruebas; comprobado por mutación). `typecheck` y `lint` limpios, 341/341 pruebas con Core 0.2.0 construido localmente.
+
+## 2026-12-02T19:35:25Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ok revisa que ya este acabado la isisue bien y si los cambios que hicimo puedes pasar al agente de mis lo que y atenemos de lo que es inf-00 para que este avanzando lo que es el inf-01 de su worktree
+
+### Salida
+
+INF-00 (#1) sigue abierta: faltan datos reales de la instancia y línea base, acuerdo de fixtures con CORE-01, decisión de comisión y fecha de cierre; el PR #13 no está aprobado ni subido el commit 3324aa2. Se comprobó con `git merge-tree` que la rama de INF-01 y la de INF-00 se mezclan sin conflictos y se envió un traspaso al agente `mis` (admisión y envío en una petición, cuota solo crosschain, tres huecos con Core documentados, nuevo test de comportamiento). No se tocó el worktree de INF-01.
+
+## 2026-12-02T19:50:00Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> dame una liste de lo de los huecos de core, que mas falta para agregar? fixtures, tipos, parsers
+
+### Salida
+
+Lista contra el código de Core 0.2.0 (`4bc7b85`), sin cambiar nada (opción C). Huecos de grafo: `PREPARED→UNCERTAIN`, `PREPARED→SETTLED`, `SENT→PREPARED`; además `UNCERTAIN→FAILED` que el vault nunca hace y `NOT_ATTEMPTED` sin equivalente. Tipos que faltan: `uncertain`, `submissionId`, `lastError` y `attempts` en `VaultDisbursementV2`; política de comisión; resultado de repetición idempotente; inspección; Stellar. Helpers que faltan: proyección `{state, uncertain}` → `PaymentState` (hoy solo en un test), adaptador de la ruta actual a V2, `computeFee`. Fixtures: el bloque `valid` de Core no trae `disbursements`, `reservations` ni `orders` y ninguno de sus 12 inválidos cubre una transición ilegal. Hora aproximada de la entrada: 19:50 UTC.
+
+## 2026-12-02T20:00:00Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> que es lo que falta para terminar lo que es la issue de inf-00?
+
+### Salida
+
+INF-00 (#1) sigue abierta. Hecho: fixtures PROPOSED, contrato, inventario repo-derivado, correcciones de Saúl con tests de comportamiento. Falta: subir `3324aa2` al PR #13 y responder a Saúl; lecturas reales de la instancia y línea base de latencia; acuerdo de fixtures y de los tres huecos con CORE-01; decisión de comisión (`feeBps`) y de `owner`; registrar nueva fecha o reasignar INF-06 y SDK-01 (el camino crítico no cabe el jueves 3); revisión cruzada de Saúl. No cerrarla antes. Hora aproximada de la entrada: 20:00 UTC.
+
+## 2026-12-02T20:08:42Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> como esta mi agent histori actual actuaaliza lo que tenia mi antiguo commit
+
+### Salida
+
+Revisado: las 5308 líneas de `AGENT_HISTORY.md` que había en `0ae290a` están idénticas y `HEAD` (`3324aa2`) es prefijo exacto del archivo actual: ningún commit borró ni reformateó nada, solo se añadió al final. Se añadieron las entradas que faltaban (las dos anteriores y esta). Dos correcciones que, por ser el archivo solo de añadir, se registran aquí y no se editan arriba: (1) las dos entradas del 16:01:37Z comparten hora; la segunda («eso si no subas mi worktree…») llegó después, a hora no registrada; (2) la entrada de las 19:35:25Z dice que se «envió» el traspaso al agente `mis`: quedó retenido por el modo de permisos de esa sesión y se entregó al ser aprobado; que lo haya leído no está confirmado. Las entradas siguen sin commitear: salen con el próximo commit.
