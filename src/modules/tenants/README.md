@@ -74,6 +74,37 @@ It talks to the database directly (`DATABASE_PATH`), so run it where the file is
 `docker compose -f deploy/docker-compose.yml exec tilcai npm run tenant -- list` (not tried in a container yet).
 Add `--json` for machine output. Defaults for a new tenant: 20 accounts and 200 sponsored operations per day.
 
+## Business vault registry (INF-01)
+
+`business-vaults.ts` implements `BusinessVaultAdmin` over the additive migration 12 registry. Administrative
+registration grants no payment capability, changes no on-chain permission and performs no deployment or RPC call.
+The payment routes and workers continue using their existing configuration.
+
+```sh
+npm run tenant -- vault-add --tenant <tenantId> --environment <testnet|mainnet> --network <CAIP-2> --asset <CAIP-19> --address <vaultAddress> --evidence '{"source":"operator-ticket","reference":"INF-01"}' [--relayer <publicRelayerId>] [--json]
+npm run tenant -- vault-list --tenant <tenantId> [--json]
+npm run tenant -- vault-retire --vault <vaultId> [--json]
+```
+
+All registration flags shown without brackets are required, including the explicit environment. Known network
+environments must agree with `networks.ts`: C-Chain and Stellar pubnet are mainnet; Fuji, Monad testnet and Stellar
+testnet are testnet. Identifiers must be CAIP-2/CAIP-19 for the same network; EVM assets must identify an ERC-20.
+Address validation supports EVM, Stellar contracts and 32-byte Solana base58 addresses. Supporting an address
+format does not announce a deployed vault or payment capability on that network.
+
+Use the exported `canonicalizeVaultKey` for registration and future identity lookups. EVM asset IDs and vault
+addresses are stored in lowercase, including when supplied in the mixed-case format used by INF-00/Core.
+Other families preserve case exactly, including base58. One active vault is allowed per tenant/environment/network/
+asset, and a network/address cannot belong to another tenant even after retirement. A tenant must exist and be
+active to register; retirement is allowed while suspended. Retire the active vault before adding its replacement:
+each new registration gets the next version; an old row cannot be reactivated, rewritten or deleted. Retiring
+an already retired vault returns a clear error and makes no changes.
+
+Evidence must be a JSON object of public audit metadata. Registration adds `verified:false` by default and rejects
+`verified:true`: verification belongs to INF-05. Credentials and recognizable secrets are rejected; operators must
+only supply non-secret references. CLI output never echoes the evidence object. No real Optipagos vault address is
+seeded: its actual C-Chain registration requires a human operator with the real address and evidence.
+
 ## Tests
 
 `test/unit/repository-sqlite.test.ts` runs `test/support/repository-contract.ts`, written only against the
