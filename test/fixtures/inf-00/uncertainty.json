@@ -1,0 +1,195 @@
+{
+  "schema": "tilcai-inf00-uncertainty-v1",
+  "status": "PROPOSED",
+  "note": "La forma de `disbursement` es la de publicDisbursement en src/apps/api/server.ts; el test la compara con el código. Hashes y direcciones sintéticos.",
+  "disbursements": [
+    {
+      "case": "accepted-not-sent",
+      "fundsMayHaveMoved": false,
+      "clientAction": "esperar y consultar GET /v1/vault/disbursements/:id; no crear otro pago",
+      "disbursement": {
+        "id": "vault_disb_demo_requested",
+        "state": "REQUESTED",
+        "uncertain": false,
+        "network": "eip155:43113",
+        "vault": "0x4444444444444444444444444444444444444444",
+        "to": "0x1111111111111111111111111111111111111111",
+        "asset": "USDC",
+        "amountAtomic": "9950000",
+        "amount": "9.95",
+        "reference": "purchase_demo_001",
+        "submissionId": null,
+        "txHash": null,
+        "blockNumber": null,
+        "attempts": 0,
+        "lastError": null,
+        "failureCode": null,
+        "nextCheckAt": "2026-12-02T12:00:04.000Z",
+        "createdAt": "2026-12-02T12:00:00.000Z",
+        "updatedAt": "2026-12-02T12:00:00.000Z"
+      },
+      "coreState": "PREPARED"
+    },
+    {
+      "case": "in-relayer-hands",
+      "fundsMayHaveMoved": true,
+      "clientAction": "esperar; el relayer tiene la transacción; no reenviar",
+      "disbursement": {
+        "id": "vault_disb_demo_submitted",
+        "state": "SUBMITTED",
+        "uncertain": false,
+        "network": "eip155:43113",
+        "vault": "0x4444444444444444444444444444444444444444",
+        "to": "0x1111111111111111111111111111111111111111",
+        "asset": "USDC",
+        "amountAtomic": "9950000",
+        "amount": "9.95",
+        "reference": "purchase_demo_001",
+        "submissionId": "relayer_tx_demo",
+        "txHash": null,
+        "blockNumber": null,
+        "attempts": 1,
+        "lastError": null,
+        "failureCode": null,
+        "nextCheckAt": "2026-12-02T12:00:08.000Z",
+        "createdAt": "2026-12-02T12:00:00.000Z",
+        "updatedAt": "2026-12-02T12:00:05.000Z"
+      },
+      "coreState": "SENT"
+    },
+    {
+      "case": "relayer-call-ended-without-answer",
+      "fundsMayHaveMoved": true,
+      "clientAction": "tratar como posiblemente pagado: no marcar fallido, no crear otro pago con otra clave; repetir con la MISMA Idempotency-Key o consultar hasta estado final",
+      "disbursement": {
+        "id": "vault_disb_demo_uncertain",
+        "state": "REQUESTED",
+        "uncertain": true,
+        "network": "eip155:43113",
+        "vault": "0x4444444444444444444444444444444444444444",
+        "to": "0x1111111111111111111111111111111111111111",
+        "asset": "USDC",
+        "amountAtomic": "9950000",
+        "amount": "9.95",
+        "reference": "purchase_demo_001",
+        "submissionId": null,
+        "txHash": null,
+        "blockNumber": null,
+        "attempts": 1,
+        "lastError": "relayer timeout",
+        "failureCode": null,
+        "nextCheckAt": "2026-12-02T12:00:12.000Z",
+        "createdAt": "2026-12-02T12:00:00.000Z",
+        "updatedAt": "2026-12-02T12:00:09.000Z"
+      },
+      "coreState": "UNCERTAIN"
+    },
+    {
+      "case": "paid",
+      "fundsMayHaveMoved": true,
+      "clientAction": "final: acreditar al cliente",
+      "disbursement": {
+        "id": "vault_disb_demo_confirmed",
+        "state": "CONFIRMED",
+        "uncertain": false,
+        "network": "eip155:43113",
+        "vault": "0x4444444444444444444444444444444444444444",
+        "to": "0x1111111111111111111111111111111111111111",
+        "asset": "USDC",
+        "amountAtomic": "9950000",
+        "amount": "9.95",
+        "reference": "purchase_demo_001",
+        "submissionId": "relayer_tx_demo",
+        "txHash": "0x5555555555555555555555555555555555555555555555555555555555555555",
+        "blockNumber": "1000",
+        "attempts": 1,
+        "lastError": null,
+        "failureCode": null,
+        "nextCheckAt": "2026-12-02T12:00:20.000Z",
+        "createdAt": "2026-12-02T12:00:00.000Z",
+        "updatedAt": "2026-12-02T12:00:18.000Z"
+      },
+      "coreState": "SETTLED"
+    },
+    {
+      "case": "proven-not-paid",
+      "fundsMayHaveMoved": false,
+      "clientAction": "final: devolver o reintentar con una referencia nueva tras revisar la causa",
+      "disbursement": {
+        "id": "vault_disb_demo_failed",
+        "state": "FAILED",
+        "uncertain": false,
+        "network": "eip155:43113",
+        "vault": "0x4444444444444444444444444444444444444444",
+        "to": "0x1111111111111111111111111111111111111111",
+        "asset": "USDC",
+        "amountAtomic": "9950000",
+        "amount": "9.95",
+        "reference": "purchase_demo_003",
+        "submissionId": null,
+        "txHash": null,
+        "blockNumber": null,
+        "attempts": 5,
+        "lastError": "no attempt could pay",
+        "failureCode": "DISBURSE_NOT_EXECUTED",
+        "nextCheckAt": "2026-12-02T12:10:00.000Z",
+        "createdAt": "2026-12-02T12:00:00.000Z",
+        "updatedAt": "2026-12-02T12:09:00.000Z"
+      },
+      "coreState": "FAILED"
+    }
+  ],
+  "rejections": [
+    {
+      "case": "stale-capacity-snapshot",
+      "errorCode": "SERVICE_UNAVAILABLE",
+      "httpStatus": 503,
+      "reserved": false,
+      "clientAction": "repetir la admisión con la misma clave: se lee un snapshot nuevo"
+    },
+    {
+      "case": "same-key-different-payload",
+      "errorCode": "IDEMPOTENCY_CONFLICT",
+      "httpStatus": 409,
+      "reserved": false,
+      "clientAction": "no reintentar; es un error del cliente"
+    },
+    {
+      "case": "same-key-same-payload",
+      "errorCode": null,
+      "httpStatus": 200,
+      "replayed": true,
+      "reserved": true,
+      "clientAction": "usar el registro existente"
+    },
+    {
+      "case": "above-vault-limit",
+      "errorCode": "PAYMENT_LIMIT",
+      "httpStatus": 422,
+      "reserved": false,
+      "clientAction": "reducir el monto o esperar al día UTC siguiente"
+    },
+    {
+      "case": "vault-without-funds",
+      "errorCode": "BUDGET",
+      "httpStatus": 422,
+      "reserved": false,
+      "clientAction": "avisar a operación; no reintentar en bucle"
+    },
+    {
+      "case": "vault-paused",
+      "errorCode": "PAUSED",
+      "httpStatus": 422,
+      "reserved": false,
+      "clientAction": "esperar a que operación reanude"
+    }
+  ],
+  "coreStateRule": "uncertain=true → UNCERTAIN; si no: REQUESTED→PREPARED, SUBMITTED→SENT, CONFIRMED→SETTLED, FAILED→FAILED (PROPUESTO: Core define PAYMENT_TRANSITIONS y el vault de Infrastructure aún no usa estos nombres)",
+  "coreGraphGaps": [
+    {
+      "vaultEdge": "SUBMITTED→REQUESTED",
+      "coreEdge": "SENT→PREPARED",
+      "why": "el vault vuelve a REQUESTED cuando el envío falló y el id sigue sin pagarse (domain.ts); PAYMENT_TRANSITIONS de Core 0.2.0 no admite reintentar desde SENT"
+    }
+  ]
+}

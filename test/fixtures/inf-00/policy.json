@@ -1,0 +1,93 @@
+{
+  "schema": "tilcai-inf00-policy-v1",
+  "status": "PROPOSED",
+  "note": "Sin secretos. `today` describe el código en el commit 530addd; `proposed` es lo que INF-00 pide acordar y no está implementado.",
+  "flags": {
+    "global": [
+      {
+        "name": "MAINNET_TRANSACTIONS_ENABLED",
+        "kind": "env",
+        "default": false,
+        "effect": "false deja la instancia mainnet en solo lectura (readiness read-only)",
+        "today": true
+      },
+      {
+        "name": "QR_MOCK_ENABLED",
+        "kind": "env",
+        "default": false,
+        "effect": "sustituye a todos los proveedores de QR por el mock; prohibido en mainnet",
+        "today": true
+      },
+      {
+        "name": "TILCAI_ENV",
+        "kind": "env",
+        "default": "testnet",
+        "effect": "un proceso atiende un solo entorno",
+        "today": true
+      }
+    ],
+    "perTenant": {
+      "today": [
+        "status ACTIVE|SUSPENDED",
+        "quota.accountsPerDay",
+        "quota.sponsoredOpsPerDay",
+        "scopes de la clave: payments, accounts:read, accounts:write",
+        "environment de la clave: testnet|mainnet"
+      ],
+      "proposed": [
+        {
+          "name": "admissionEnabled",
+          "appliesTo": "cada (tenant, entorno, red, activo, capacidad) de PaymentCapability en tilcai-core 0.2.0",
+          "default": false
+        },
+        {
+          "name": "submissionEnabled",
+          "appliesTo": "cada (tenant, entorno, red, activo, capacidad) de PaymentCapability en tilcai-core 0.2.0",
+          "default": false
+        },
+        {
+          "name": "resubmissionEnabled",
+          "appliesTo": "cada (tenant, entorno, red, activo, capacidad) de PaymentCapability en tilcai-core 0.2.0",
+          "default": false
+        },
+        {
+          "name": "inspectionEnabled",
+          "appliesTo": "cada (tenant, entorno, red, activo, capacidad) de PaymentCapability en tilcai-core 0.2.0",
+          "default": false
+        }
+      ]
+    }
+  },
+  "operations": {
+    "admission": "admissionEnabled: crea el registro y reserva capacidad; idempotente por Idempotency-Key",
+    "send": "submissionEnabled: el worker lo manda al relayer; el llamante no lo controla",
+    "resend": "resubmissionEnabled: un paso de conciliación; el vault registra cada id y rechaza pagarlo dos veces, así que un reenvío duplicado solo puede revertir (src/modules/vault/domain.ts)",
+    "inspect": "inspectionEnabled: solo lectura; nunca consume cuota"
+  },
+  "roles": {
+    "today": "las rutas /v1/vault, /v1/monitor y /v1/relayer solo admiten claves del tenant legacy (operador); un tenant recibe 403",
+    "vaultOwner": "figura en GET /v1/vault como owner, separado de operator; sus facultades exactas en el contrato no se revisaron en INF-00",
+    "vaultOperator": "debe ser la cuenta del relayer; si no, la admisión se rechaza con SERVICE_UNAVAILABLE",
+    "proposed": "dar a un tenant acceso acotado al vault solo con los flags de arriba, sin darle owner/operator"
+  },
+  "limits": {
+    "perDisbursement": "maxPerDisbursement del contrato; supera → PAYMENT_LIMIT",
+    "perDayUtc": "dailyLimit/availableToday del contrato; supera → PAYMENT_LIMIT",
+    "reconciliationBatch": 20,
+    "newConcurrentRpcReads": 2,
+    "snapshotMaxAgeSeconds": 30,
+    "workerPollMs": 4000,
+    "source": "batch 20: processDue(limit = 20) en src/modules/vault/service.ts; 2 lecturas RPC concurrentes es el punto de partida pedido por INF-00 y NO está aplicado en código; 30 s y 4000 ms: docs/vault-capacity-fix-2026-11-02.md y env.ts"
+  },
+  "legacy": {
+    "contracts": "TilcaiCctpRouter (Fuji 0x297c…c163C; C-Chain 0xf6a2…47AB) y TilcaiVault (Fuji 0x841d…932b6) siguen siendo la referencia; RouterV2 y factories se mantienen",
+    "api": "POST /v1/crosschain/*, GET /v1/routes y /v1/vault* no cambian de forma; /v1/routes conserva destino Stellar y no se amplía en INF-00",
+    "migrationsLatest": 11,
+    "migrations": "no hay migración nueva en INF-00; migrationsLatest es la última de src/db/migrations.ts"
+  },
+  "recovery": {
+    "uncertainty": "un pago incierto se resuelve consultando por id o repitiendo con la misma clave; nunca con otra",
+    "rollback": "INF-00 no cambia código productivo: volver atrás es revertir el PR de documentación y fixtures",
+    "restore": "SQLite: restaurar copia y volver a ejecutar migraciones; ver deploy/README.md y deploy/CLOUD_RUN_SINGLE_WRITER.md"
+  }
+}

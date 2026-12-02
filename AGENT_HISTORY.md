@@ -5242,3 +5242,67 @@ Listo:
 Pruebas: **58 Core, 325 Infrastructure y 87 SDK** correctas; SDK también probado con Node 20 y 22. CI de Core e Infrastructure correcto; el CI del SDK omite PR externas por su configuración.
 
 Queda pendiente la revisión conjunta de fixtures con INF-00. Las PR y las issues siguen abiertas.
+
+
+## 2026-12-02T15:16:37Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> 1 no tengo del 2 si puedes leer el tablero de gh pero yo te estare pasando las issue del 3 no esta defenido ya podemos empezar con el plan realiza los cambios necesarios para completar lo que es la issue
+
+### Salida
+
+Se creó la rama `docs/inf-00-contrato-compartido` desde `main` (530addd) con la entrega de INF-00, sin cambios productivos:
+
+- `docs/inf-00-contrato.md`: capacidades por red con tres niveles (implementada, configurada, verificada), regla bruto/comisión/neto, flags, operaciones, roles, incertidumbre, límites, legado y recuperación.
+- `docs/inf-00-inventario.md`: lo que consta en el repositorio y una tabla de lo NO VERIFICADO con la forma de obtenerlo de la instancia.
+- `test/fixtures/inf-00/{capabilities,flows,uncertainty,policy}.json`: fixtures sin secretos, estado PROPOSED.
+- `test/unit/inf-00-contract.test.ts`: pruebas que comparan los fixtures con `server.ts`, `vault/*`, `errors.ts`, `migrations.ts` y `env.ts`.
+
+Hallazgos: las rutas `/v1/vault`, `/v1/monitor` y `/v1/relayer` solo admiten al operador; `transfer.local` no existe en TilcAI (A→B en C-Chain lo hace optipagos-backend); el SDK vendorizado en Optipagos es 0.2.0 frente a 0.4.0 en el repo del SDK; el esquema llega a la migración 11.
+
+Pendiente o no verificado: pruebas completas del repositorio (sin dependencias en ese momento), lectura de la instancia desplegada, camino crítico (faltaba el tablero), decisión de tarifa, revisión conjunta con CORE-01.
+
+
+## 2026-12-02T15:29:39Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (cambios); TilcAI/tilcai-core (solo lectura)
+
+### Prompt
+
+> ok para lo que me pediste de tilcai core esta en esta carpeta revisa ya que esta actualizada con lo de main de esa carpeta [ruta local de tilcai-core]
+
+### Salida
+
+Complementa la entrada anterior de esta rama. Se revisó el repositorio local de Core: su `main` está en 0.1.0 y no contiene el commit `4bc7b85` de Core 0.2.0 (PR Core #10 sin fusionar; la 0.2.0 vive en `origin/feat/core-01-vault-contracts`). Core 0.2.0 se construyó desde ese commit en una carpeta temporal, sin modificar el repo de Core, y se copió a `node_modules` de Infrastructure; `package.json` y `package-lock.json` no cambiaron. Su SHA-1 (`9f1f6c38…`) no coincide con el del tarball publicado (`1fe00e98…`): mismo código, otros bytes.
+
+Resultado en Infrastructure: `typecheck` y `lint` limpios, 334/334 pruebas (325 previas + 9 de INF-00). Pruebas propias de Core: 57/58; el fallo es un `EPERM` al crear un enlace simbólico en Windows.
+
+Cambios: los fixtures y el test de INF-00 adoptan el vocabulario de `PaymentCapability` y `PaymentState` de Core 0.2.0; el test valida el grafo de estados del vault con `canTransition` de Core y fija el único hueco (`SUBMITTED→REQUESTED`). Se añadió la sección 9 del contrato con 7 hallazgos para CORE-01, entre ellos que el fixture de Core marca `transfer` en C-Chain mainnet como verificada aunque Infrastructure no la implementa.
+
+Pendiente: lectura de la instancia desplegada, camino crítico (falta el tablero), decisión de tarifa, revisión de SaulChoque y CI oficial con el tarball publicado.
+
+
+## 2026-12-02T15:47:00Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (cambios); tablero Optus-development-team/projects/3, issues y PR (solo lectura)
+
+### Prompt
+
+> ya esta probalo
+
+### Salida
+
+Hora aproximada: la entrada original se perdió cuando una herramienta reformateó el archivo y se reconstruyó después. Se verificó la sesión de `gh` (cuenta JHAMILCALI, scopes repo, read:org, read:project) y se leyó el tablero: 59 ítems, 21 del MVP. Con sus estimaciones y dependencias se recalculó el camino crítico y se escribió en `docs/inf-00-contrato.md` (sección 7): 36 h-persona (18 h por responsable), 25 h por dependencias, 27 h con dos personas, 25 h con una reasignación (INF-06 y SDK-01 a JHAMILCALI). Hasta el hito del jueves 3, 18:00 UTC−4 hay unas 16 h laborables por persona, así que el cierre no cabe en horario normal y queda como reprogramación pendiente de decisión del equipo.
+
+También se comprobó con `gh`: INF-07 no existe (la numeración salta de INF-06 a INF-08); los PR #43 a #46 de TilcAI/tilcai-infrastructure están fusionados desde el 2026-11-04; el PR #76 y el PR Core #10 siguen abiertos. `docs/inf-00-inventario.md` se actualizó con eso. `gh` solo se usó para leer.
+
+Pendiente: lectura de la instancia desplegada, decisión de tarifa, nueva fecha de cierre, revisión de SaulChoque.

@@ -1,0 +1,243 @@
+{
+  "schema": "tilcai-inf00-flows-v1",
+  "status": "PROPOSED",
+  "note": "Cifras ilustrativas y direcciones sintéticas; ningún secreto ni dato real. La tarifa real la decide producto. availableToday se deriva de capabilities.json y no se puede forzar a true.",
+  "amountRule": {
+    "unit": "USDC atómico (6 decimales en EVM), cadenas decimales sin signo; nunca number",
+    "feeBps": "comisión en puntos básicos sobre bruto",
+    "fee": "ceil(gross * feeBps / 10000): nunca se cobra de menos",
+    "net": "gross - fee: es lo que se desembolsa o transfiere",
+    "invariant": "gross = fee + net, con fee >= 0 y net > 0"
+  },
+  "callerContext": {
+    "testnet": {
+      "operator": {
+        "tenantId": "tenant_legacy",
+        "scopes": [
+          "payments",
+          "accounts:read",
+          "accounts:write"
+        ],
+        "environment": "testnet",
+        "credential": {
+          "id": "tenant_key_op_test",
+          "hint": "tilc_test_abcd",
+          "source": "env",
+          "label": "backend"
+        }
+      },
+      "tenant": {
+        "tenantId": "tenant_example",
+        "tenantName": "Fexpo",
+        "scopes": [
+          "payments"
+        ],
+        "environment": "testnet",
+        "credential": {
+          "id": "tenant_key_example_test",
+          "hint": "tilc_test_efgh",
+          "source": "issued",
+          "label": "backend",
+          "expiresAt": "2027-01-30T00:00:00.000Z"
+        }
+      }
+    },
+    "mainnet": {
+      "operator": {
+        "tenantId": "tenant_legacy",
+        "scopes": [
+          "payments",
+          "accounts:read",
+          "accounts:write"
+        ],
+        "environment": "mainnet",
+        "credential": {
+          "id": "tenant_key_op_live",
+          "hint": "tilc_live_abcd",
+          "source": "env",
+          "label": "backend"
+        }
+      },
+      "tenant": {
+        "tenantId": "tenant_example",
+        "tenantName": "Fexpo",
+        "scopes": [
+          "payments"
+        ],
+        "environment": "mainnet",
+        "credential": {
+          "id": "tenant_key_example_live",
+          "hint": "tilc_live_efgh",
+          "source": "issued",
+          "label": "backend",
+          "expiresAt": "2027-01-30T00:00:00.000Z"
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "onramp-bob-usdc-testnet",
+      "capability": "onramp",
+      "environment": "testnet",
+      "caller": "operator",
+      "availableToday": true,
+      "network": "eip155:43113",
+      "asset": {
+        "symbol": "USDC",
+        "decimals": 6,
+        "ref": "0x5425890298aed601595a70AB815c96711a31Bc65"
+      },
+      "customerPays": {
+        "currency": "BOB",
+        "cents": "11920",
+        "rate": "11.9200"
+      },
+      "amounts": {
+        "grossAtomic": "10000000",
+        "feeBps": 50,
+        "feeAtomic": "50000",
+        "netAtomic": "9950000"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/vault/disbursements",
+        "headers": {
+          "Idempotency-Key": "purchase_demo_001"
+        },
+        "body": {
+          "network": "eip155:43113",
+          "to": "0x1111111111111111111111111111111111111111",
+          "amount": "9.95",
+          "reference": "purchase_demo_001"
+        }
+      },
+      "expect": {
+        "httpStatus": 201,
+        "state": "REQUESTED",
+        "amountAtomic": "9950000"
+      },
+      "assetId": "eip155:43113/erc20:0x5425890298aed601595a70AB815c96711a31Bc65"
+    },
+    {
+      "id": "onramp-bob-usdc-mainnet",
+      "capability": "onramp",
+      "environment": "mainnet",
+      "caller": "operator",
+      "availableToday": false,
+      "network": "eip155:43114",
+      "asset": {
+        "symbol": "USDC",
+        "decimals": 6,
+        "ref": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E"
+      },
+      "customerPays": {
+        "currency": "BOB",
+        "cents": "11920",
+        "rate": "11.9200"
+      },
+      "amounts": {
+        "grossAtomic": "10000000",
+        "feeBps": 50,
+        "feeAtomic": "50000",
+        "netAtomic": "9950000"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/vault/disbursements",
+        "headers": {
+          "Idempotency-Key": "purchase_demo_002"
+        },
+        "body": {
+          "network": "eip155:43114",
+          "to": "0x1111111111111111111111111111111111111111",
+          "amount": "9.95",
+          "reference": "purchase_demo_002"
+        }
+      },
+      "expect": {
+        "httpStatus": 503,
+        "errorCode": "SERVICE_UNAVAILABLE"
+      },
+      "assetId": "eip155:43114/erc20:0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E"
+    },
+    {
+      "id": "transfer-a-to-b-cchain-testnet",
+      "capability": "transfer",
+      "environment": "testnet",
+      "caller": "tenant",
+      "availableToday": false,
+      "network": "eip155:43113",
+      "asset": {
+        "symbol": "USDC",
+        "decimals": 6,
+        "ref": "0x5425890298aed601595a70AB815c96711a31Bc65"
+      },
+      "amounts": {
+        "grossAtomic": "25000000",
+        "feeBps": 0,
+        "feeAtomic": "0",
+        "netAtomic": "25000000"
+      },
+      "route": {
+        "method": "POST",
+        "path": "/v1/transfers",
+        "status": "PROPOSED, no implementada"
+      },
+      "request": {
+        "headers": {
+          "Idempotency-Key": "transfer_demo_001"
+        },
+        "body": {
+          "network": "eip155:43113",
+          "asset": "USDC",
+          "from": "0x2222222222222222222222222222222222222222",
+          "to": "0x3333333333333333333333333333333333333333",
+          "amount": "25",
+          "reference": "transfer_demo_001"
+        }
+      },
+      "sponsoredOperations": 1,
+      "assetId": "eip155:43113/erc20:0x5425890298aed601595a70AB815c96711a31Bc65"
+    },
+    {
+      "id": "transfer-a-to-b-cchain-mainnet",
+      "capability": "transfer",
+      "environment": "mainnet",
+      "caller": "tenant",
+      "availableToday": false,
+      "network": "eip155:43114",
+      "asset": {
+        "symbol": "USDC",
+        "decimals": 6,
+        "ref": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E"
+      },
+      "amounts": {
+        "grossAtomic": "25000000",
+        "feeBps": 0,
+        "feeAtomic": "0",
+        "netAtomic": "25000000"
+      },
+      "route": {
+        "method": "POST",
+        "path": "/v1/transfers",
+        "status": "PROPOSED, no implementada"
+      },
+      "request": {
+        "headers": {
+          "Idempotency-Key": "transfer_demo_002"
+        },
+        "body": {
+          "network": "eip155:43114",
+          "asset": "USDC",
+          "from": "0x2222222222222222222222222222222222222222",
+          "to": "0x3333333333333333333333333333333333333333",
+          "amount": "25",
+          "reference": "transfer_demo_002"
+        }
+      },
+      "sponsoredOperations": 1,
+      "assetId": "eip155:43114/erc20:0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E"
+    }
+  ]
+}
