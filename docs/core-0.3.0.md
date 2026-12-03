@@ -25,3 +25,22 @@ Verificación local: Node 24.23.0, 354/354 pruebas unitarias, 5/5 Python y 5/5 e
 La [ejecución 46983470059](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/46983470059) sobre `80279e3038d27b88599a46f01c4f357e961cc4b7` falló en `npm ci`: GitHub Packages respondió **403 permission_denied** al token/instalación del fork al descargar `@tilcai/core@0.3.0`. Las pruebas remotas no se ejecutaron y el build de imagen quedó omitido. Se requiere acceso de lectura al paquete privado para ese fork o una credencial de CI adecuada. No se cambió la integridad ni se expuso el paquete para eludir el permiso. La validación local documentada arriba sí pasó con el tarball oficial.
 
 [Documentación técnica en Notion](https://www.notion.so/4292dc79a42581f6b3c0c6ffd796bcf7).
+
+
+## Autenticación del CI del fork · 2 de diciembre de 2026
+
+El workflow `ci-cd.yml` usa `TILCAI_PACKAGES_READ_TOKEN`, si existe, para
+`npm ci --ignore-scripts` y para instalar dependencias durante la construcción
+Docker. Si el secreto no está disponible, conserva `github.token` como alternativa
+para repositorios con permiso explícito de lectura del paquete. El PAT clásico
+requiere `read:packages`, acceso de su titular al paquete y autorización SSO si aplica.
+
+El secreto se configura en Actions del repositorio que ejecuta el workflow. No se
+transfiere al abrir una PR entre forks y upstream. No se imprime ni se guarda en
+archivos versionados. En el build se entrega como secreto BuildKit `npmrc`; el
+token no se propaga al paso de prueba del contenedor.
+
+Se conserva el paquete publicado exacto y la integridad del lockfile. Esta
+configuración no habilita los pasos de publicación de imagen ni de despliegue.
+El resultado de CI no acredita inventario de instancia, métricas operativas,
+finalidad verificada en el RPC real ni firma de fixtures/consumidores de INF-00.
