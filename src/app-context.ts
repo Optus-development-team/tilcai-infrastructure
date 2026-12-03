@@ -35,6 +35,10 @@ import { SorobanVault, StellarVaultSubmitter } from "./modules/vault/adapters/st
 import { SqliteVaultRepository } from "./modules/vault/repository.ts";
 import { DISABLED_VAULT_POLICY, VaultDisbursementService } from "./modules/vault/service.ts";
 import { VaultRouter } from "./modules/vault/router.ts";
+import { ChainIndexer } from "./modules/indexer/service.ts";
+import { SqliteChainIndex } from "./modules/indexer/repository.ts";
+import { ViemLogSource } from "./modules/indexer/viem-source.ts";
+import type { IndexTarget } from "./modules/indexer/ports.ts";
 import { ReadOnlyVaultSubmitter } from "./modules/vault/read-only-submitter.ts";
 import { parseCapabilityPolicy, type Capability } from "tilcai-core/payments";
 import { DomainError } from "./shared/errors.ts";
@@ -70,6 +74,8 @@ export interface AppContext {
   vaults: Partial<Record<NetworkId, VaultDisbursementService>>;
   /** INF-04: selects the vault service by the tenant's registry identity. Null unless VAULT_REGISTRY_ROUTING is on. */
   vaultRouter: VaultRouter | null;
+  /** INF-06: durable chain index and deposit declarations. Null unless CHAIN_INDEXER_ENABLED is on. */
+  indexer: ChainIndexer | null;
   /** all | api | worker: which process this is. */
   role: string;
   /** The event log behind the dashboard in tilcai-web. */
@@ -203,6 +209,7 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
   });
 
   // One vault service per network over the same repository: each reconciles only the payouts of its own vault.
+  const chainIndex = env.CHAIN_INDEXER_ENABLED ? new SqliteChainIndex(db) : undefined;
   const vaults: AppContext["vaults"] = {};
   for (const n of nets.evm) {
     const submitter = evmSubmitters[n.id];
@@ -215,6 +222,7 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
       network: n,
       policy: env.VAULT_POLICY_JSON ? JSON.parse(env.VAULT_POLICY_JSON) : undefined,
       transactionsEnabled: runtime.transactionsEnabled,
+      ...(chainIndex ? { index: chainIndex } : {}),
       clock: systemClock,
       log,
       events: monitor,
@@ -272,6 +280,7 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
           network: net,
           identity,
           tenantId,
+          ...(chainIndex ? { index: chainIndex } : {}),
           policy: relayer ? policy : { ...policy, admissionEnabled: false, submissionEnabled: false, resubmissionEnabled: false },
           transactionsEnabled: runtime.transactionsEnabled,
           clock: systemClock,
@@ -285,6 +294,48 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
         tenantId === LEGACY_TENANT_ID &&
         Object.values(vaults).some((s) => s.identity.vaultId === identity.vaultId && s.identity.version === identity.version),
       log,
+    });
+  }
+
+  // INF-06: the worker indexes every vault this runtime knows (the global ones and the registry's, retired ones too).
+  let indexer: ChainIndexer | null = null;
+  if (chainIndex) {
+    let starts: Record<string, number> = {};
+    try {
+      starts = env.INDEXER_START_BLOCKS_JSON ? (JSON.parse(env.INDEXER_START_BLOCKS_JSON) as Record<string, number>) : {};
+    } catch {
+      log.error("INDEXER_START_BLOCKS_JSON is not valid JSON; indexing starts at the head");
+    }
+    const sources = new Map<string, ViemLogSource>();
+    const registry = new SqliteBusinessVaultAdmin(db);
+    indexer = new ChainIndexer({
+      repo: chainIndex,
+      source: (network) => {
+        const net = nets.evm.find((n) => n.id === network);
+        if (!net) return undefined;
+        if (!sources.has(network)) sources.set(network, new ViemLogSource(net));
+        return sources.get(network);
+      },
+      logRange: (network) => nets.evm.find((n) => n.id === network)?.maxLogRange ?? 2000,
+      targets: async () => {
+        const found = new Map<string, IndexTarget>();
+        const add = (network: string, asset: string, vault: string) => {
+          const key = `${network}:${vault.toLowerCase()}:${asset.toLowerCase()}`;
+          const start = starts[`${network}:${vault.toLowerCase()}`];
+          if (!found.has(key)) found.set(key, { network, asset: asset.toLowerCase() as Hex, vault: vault.toLowerCase() as Hex, ...(Number.isSafeInteger(start) && start! >= 0 ? { startBlock: BigInt(start!) } : {}) });
+        };
+        for (const s of Object.values(vaults)) if (s.identity.asset.family === "evm") add(s.identity.asset.network, s.identity.asset.contract, s.identity.address);
+        for (const tenant of await tenants.list()) {
+          for (const v of await registry.listVaults(tenant.id)) {
+            const marker = `${v.network}/erc20:`;
+            if (v.network.startsWith("eip155:") && v.assetId.startsWith(marker)) add(v.network, v.assetId.slice(marker.length), v.address);
+          }
+        }
+        return [...found.values()];
+      },
+      clock: systemClock,
+      log,
+      options: { minConfirmations: runtime.evmMinConfirmations },
     });
   }
 
@@ -387,7 +438,7 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
   if (!qrMock && qrCollect && !webhookUrl) log.warn("QR_PUBLIC_URL / ATC_WEBHOOK_URL not set: ATC payments are only seen by polling verify");
   return {
     fx: createFxService(env),
-    env, runtime, nets, db, log, relayer, crosschain, vault, vaults, vaultRouter, role, monitor, resources, forwarder, correlate: sqliteCorrelate(db), qrMock, qrCollect, qrWebhook, tenants,
+    env, runtime, nets, db, log, relayer, crosschain, vault, vaults, vaultRouter, indexer, role, monitor, resources, forwarder, correlate: sqliteCorrelate(db), qrMock, qrCollect, qrWebhook, tenants,
     accounts,
     accountService,
     delegations: new SqliteDelegationRepository(db),

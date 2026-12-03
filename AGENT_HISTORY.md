@@ -6761,3 +6761,17 @@ Confirmé los cambios pendientes en el árbol de trabajo (el párrafo del límit
 ### Salida
 
 Rama de INF-04 actualizada con `main` (INF-03 y INF-05 ya fusionados). Revisión frente a los criterios de #5: faltaban pruebas de backoff, cuota por vault y readiness con la bandera encendida, y el router no aislaba el fallo de un vault. Añadido el aislamiento por vault en `VaultRouter.processDue` y 2 pruebas nuevas (10 en `test/unit/inf-04-routing.test.ts`); 437/437, lint y typecheck limpios. Límites: `/v1/vault` sigue solo para el operador (INF-02), Stellar en el servicio global, política por tenant y red (no por vault individual), sin despliegue (INF-09/INF-10).
+
+## 2026-12-03T21:17:55Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-06-indexador-recuperacion
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> si continua con la issue de la mejor manera y has la pr para esa issue
+
+### Salida
+
+INF-06 (#7, responsable @SaulChoque, aquí como contribución) implementada en rama nueva apilada sobre INF-04: migración 14 aditiva (cursores, eventos indexados, declaraciones de depósito), `ChainIndexer` con cursor durable por red/activo/vault, lotes dentro de `maxLogRange`, timeout y backoff, dedupe por red+activo+vault+txHash+logIndex, finalidad por confirmaciones, detección de reorg, clasificación sin doble crédito (recarga/cobro/retiro), declaración de depósitos que no acredita sin verificar, recuperación de pagos vía índice fuera de la ventana de 24000 bloques, rutas de operador y paso del worker. Todo detrás de `CHAIN_INDEXER_ENABLED=false`. 450/450 pruebas (13 nuevas en `test/unit/inf-06-indexer.test.ts`), lint y typecheck limpios; 8 mutaciones rompen la suite. Límites: solo EVM, sin RPC real (cadena simulada), el cursor arranca en la cabecera salvo `INDEXER_START_BLOCKS_JSON`, un solo escáner, rutas solo para el operador (INF-02/INF-08).

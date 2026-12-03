@@ -64,7 +64,7 @@ test("migration 13 creates an empty registry on a fresh database with valid fore
   const db = openDatabase(":memory:");
   t.after(() => db.close());
   assert.equal(db.prepare("SELECT count(*) AS n FROM business_vaults").get()!.n, 0);
-  assert.equal(db.prepare("SELECT max(id) AS id FROM schema_migrations").get()!.id, 13);
+  assert.equal(db.prepare("SELECT max(id) AS id FROM schema_migrations").get()!.id, MIGRATIONS.at(-1)!.id);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   assert.equal(db.prepare("PRAGMA integrity_check").get()!.integrity_check, "ok");
 });
@@ -74,7 +74,7 @@ test("migration 13 preserves every old table, disbursement ID, atomic amount and
   seed(db);
   const before = snapshot(db);
   const applied = db.prepare("SELECT * FROM schema_migrations ORDER BY id").all();
-  migrate(db);
+  migrate(db, 13);
   assert.deepEqual(snapshot(db), before);
   assert.deepEqual(db.prepare("SELECT * FROM schema_migrations WHERE id <= 12 ORDER BY id").all(), applied);
   const rows = db.prepare("SELECT * FROM business_vaults ORDER BY network, version").all() as Row[];
@@ -94,7 +94,7 @@ test("migration 13 preserves every old table, disbursement ID, atomic amount and
 test("backfill retains earlier addresses as numbered retired versions and resolves timestamp ties deterministically", (t) => {
   const db = previousDb(t);
   seed(db);
-  migrate(db);
+  migrate(db, 13);
   const rows = db.prepare("SELECT address, version, status, retired_at FROM business_vaults WHERE network = 'eip155:43113' ORDER BY version").all();
   assert.deepEqual(rows.map((r) => [r.address, r.version, r.status]), [
     [ADDRESS_A, 1, "RETIRED"], [ADDRESS_B, 2, "RETIRED"], [ADDRESS_C, 3, "ACTIVE"],
@@ -106,7 +106,7 @@ test("backfill retains earlier addresses as numbered retired versions and resolv
 test("the fixed SQL asset/environment mapping agrees with networks.ts for every supported backfill network", (t) => {
   const db = previousDb(t);
   for (const network of ["eip155:43113", "eip155:43114", "eip155:10143"]) disbursement(db, network, network, ADDRESS_A);
-  migrate(db);
+  migrate(db, 13);
   const registry = networks(loadEnv({}));
   for (const row of db.prepare("SELECT network, environment, asset_id FROM business_vaults").all()) {
     const net = registry.byId(String(row.network));
@@ -122,7 +122,7 @@ test("unmapped and non-EVM historical networks stay untouched and receive no inv
   disbursement(db, "unknown", "solana:devnet", "FictitiousBase58Vault");
   disbursement(db, "stellar", "stellar:pubnet", `C${"A".repeat(55)}`);
   const before = snapshot(db);
-  migrate(db);
+  migrate(db, 13);
   assert.deepEqual(snapshot(db), before);
   assert.equal(db.prepare("SELECT count(*) AS n FROM business_vaults").get()!.n, 0);
   assert.equal(db.prepare("SELECT count(*) AS n FROM vault_disbursements").get()!.n, 2);
@@ -131,12 +131,12 @@ test("unmapped and non-EVM historical networks stay untouched and receive no inv
 test("backfill SQL itself is idempotent and never reactivates a retired registry entry", (t) => {
   const db = previousDb(t);
   seed(db);
-  migrate(db);
+  migrate(db, 13);
   db.exec(`UPDATE business_vaults SET status = 'RETIRED', retired_at = '${NOW}' WHERE status = 'ACTIVE'`);
   const before = db.prepare("SELECT * FROM business_vaults ORDER BY id").all();
   db.exec(backfill);
   db.exec(backfill);
-  migrate(db);
+  migrate(db, 13);
   assert.deepEqual(db.prepare("SELECT * FROM business_vaults ORDER BY id").all(), before);
 });
 
@@ -151,7 +151,9 @@ test("reopening a migrated database file twice adds neither vaults nor migration
     old.close();
     let expected: unknown;
     for (let n = 0; n < 3; n++) {
-      const db = openDatabase(path);
+      const db = new DatabaseSync(path);
+      db.exec("PRAGMA foreign_keys = ON");
+      migrate(db, 13);
       try {
         assert.deepEqual(snapshot(db), original);
         const current = db.prepare("SELECT * FROM business_vaults ORDER BY id").all();
@@ -168,7 +170,7 @@ test("a pre-tenant database with vault history also upgrades without rewriting t
   disbursement(db, "pre-tenant", "eip155:43113", ADDRESS_A);
   const before = db.prepare("SELECT * FROM vault_disbursements").all();
   const events = db.prepare("SELECT * FROM vault_disbursement_events").all();
-  migrate(db);
+  migrate(db, 13);
   assert.deepEqual(db.prepare("SELECT * FROM vault_disbursements").all(), before);
   assert.deepEqual(db.prepare("SELECT * FROM vault_disbursement_events").all(), events);
   assert.equal(db.prepare("SELECT tenant_id FROM business_vaults").get()!.tenant_id, "tenant_legacy");
@@ -181,7 +183,7 @@ test("malformed historical vaults are skipped without blocking valid imports or 
   ]) disbursement(db, id!, "eip155:43113", address!);
   disbursement(db, "valid", "eip155:43113", ADDRESS_A);
   const before = snapshot(db);
-  migrate(db);
+  migrate(db, 13);
   assert.deepEqual(snapshot(db), before);
   assert.deepEqual(db.prepare("SELECT address FROM business_vaults").all().map((r) => r.address), [ADDRESS_A]);
   assert.equal(db.prepare("SELECT max(id) AS id FROM schema_migrations").get()!.id, 13);
@@ -192,7 +194,7 @@ test("historical timestamps in the future cannot block retirement or migration s
   disbursement(db, "future-retired", "eip155:43113", ADDRESS_A, "2099-01-01T00:00:00.000Z");
   disbursement(db, "future-active", "eip155:43113", ADDRESS_B, "2099-01-02T00:00:00.000Z");
   const before = snapshot(db);
-  migrate(db);
+  migrate(db, 13);
   assert.deepEqual(snapshot(db), before);
   const retired = db.prepare("SELECT * FROM business_vaults WHERE status = 'RETIRED'").get()!;
   assert.equal(retired.address, ADDRESS_A);
@@ -214,7 +216,7 @@ function registered(db: DatabaseSync, id: string, overrides: Row = {}, replace =
 
 test("partial active and version unique indexes enforce their keys even without the replacement guards", (t) => {
   const db = previousDb(t);
-  migrate(db);
+  migrate(db, 13);
   db.exec("DROP TRIGGER trg_business_vaults_preserve");
   registered(db, "first");
   assert.throws(() => registered(db, "second", { address: ADDRESS_B, version: 2 }), /UNIQUE constraint failed: business_vaults.tenant_id, business_vaults.environment, business_vaults.network, business_vaults.asset_id$/);
@@ -226,7 +228,7 @@ test("partial active and version unique indexes enforce their keys even without 
 
 test("registry identity, retirement and ownership triggers reject forbidden SQL mutations explicitly", (t) => {
   const db = previousDb(t);
-  migrate(db);
+  migrate(db, 13);
   db.exec(`INSERT INTO tenants VALUES ('tenant_other', 'Other fixture', 'ACTIVE', 20, 200, '${NOW}')`);
   registered(db, "first");
   for (const [column, value] of Object.entries({ id: "changed", tenant_id: "tenant_other", environment: "mainnet", network: "eip155:43114", asset_id: `${FAKE_ASSET}a`, address: ADDRESS_B, version: 2, created_at: "2026-11-01T00:00:00.000Z" })) {
@@ -245,7 +247,7 @@ test("registry identity, retirement and ownership triggers reject forbidden SQL 
 
 test("non-EVM addresses retain case-sensitive identity across tenants", (t) => {
   const db = previousDb(t);
-  migrate(db);
+  migrate(db, 13);
   db.exec(`INSERT INTO tenants VALUES ('tenant_other', 'Other fixture', 'ACTIVE', 20, 200, '${NOW}')`);
   const common = { network: "solana:fixture", asset_id: "solana:fixture/token:FictitiousMint" };
   registered(db, "upper", { ...common, address: "FictitiousBase58Vault" });
@@ -255,7 +257,7 @@ test("non-EVM addresses retain case-sensitive identity across tenants", (t) => {
 
 test("INSERT OR REPLACE cannot erase an existing ID, retired version or active allocation", (t) => {
   const db = previousDb(t);
-  migrate(db);
+  migrate(db, 13);
   registered(db, "first");
   assert.throws(() => registered(db, "first", { address: ADDRESS_B }, true), /id already exists/);
   assert.throws(() => registered(db, "other-id", { address: ADDRESS_B, version: 2 }, true), /already has an active vault/);
