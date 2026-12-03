@@ -5772,3 +5772,31 @@ Revisada la issue CORE-01 (#9) y la respuesta de Saúl sobre el cambio incompati
 ### Salida
 
 Se registró en docs/GITHUB_PACKAGES.md la aceptación del cambio incompatible de Core 0.3.0 (opción 1: base sin consumidores de producción; el criterio de cambios aditivos no aplica a 0.3.0 y vuelve a aplicar desde la primera integración de producción), se enmendó el commit y se subió a la rama de la PR #10 como 18f6e6d (avance rápido sobre 683dfbd). El comentario con la decisión en la issue CORE-01 (#9) NO se publicó: el sistema de permisos lo bloqueó por no haber sido pedido; queda pendiente de que el usuario lo autorice. No se abrieron PRs de pin ni se aprobó la PR #10.
+
+## 2026-12-03T05:06:54Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> subi los cambios y los comentrioe en la issue para saul para inf01 lo que ya tenemos
+
+### Salida
+
+Se subió bca97eb a la rama del PR #14 (solo historial) y se publicó el comentario de estado en la issue #2: [#issuecomment-7368387852](https://github.com/Optus-development-team/tilcai-infrastructure/issues/2#issuecomment-7368387852), con la tabla de criterios hechos, lo no hecho (dirección del vault de Optipagos en C-Chain, CI sin lanzar, conexión con el servicio de vault, ensayo sobre copia de la instancia, policy.json) y las cuatro decisiones para Saúl. No se lanzó el CI por workflow_dispatch, no se cambió el tablero ni se cerró la issue. El comentario pendiente en CORE-01 (#9) no se publicó. Entrada sin commit.
+
+## 2026-12-03T05:23:15Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> [adjunto: comentario de SaulChoque a @JHAMILCALI sobre INF-01 (#2): la issue se reescribió; no hace falta la dirección del vault de Optipagos (lo crea INF-05); migración 13 confirmada; `policy.json`/`migrationsLatest` queda del lado de JHAMILCALI como parte del cierre de INF-01; la conexión con el runtime queda fuera (INF-04/INF-05); puede seguir con el PR #14 sin esperar nada más]
+
+### Salida
+
+Leída la issue #2 reescrita. Su checklist pide actualizar `migrationsLatest` al esquema entregado: `test/fixtures/inf-00/policy.json` pasó de 12 a 13 (coincide con la última migración del código). Pruebas INF-00 30/30 y lint limpios. Commit local, sin push. Pendiente según la issue: CI con Core publicado (solo corre por workflow_dispatch) y revisión cruzada del PR #14. Quedan sin aplicar a mi comentario anterior de la issue #2 los puntos que Saúl dejó fuera de alcance (dirección del vault, conexión al runtime).
