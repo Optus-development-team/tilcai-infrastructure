@@ -5445,3 +5445,103 @@ Actualicé y subí la [PR #13](https://github.com/Optus-development-team/tilcai-
 - **CI remoto bloqueado:** `403` al descargar el paquete privado desde el fork.
 
 Antes de desplegar, debe conciliarse y archivarse el ledger anterior.
+
+
+## 2026-12-02T20:11:22Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ok sube los cambios con el ceommentario para que saul revise el pr y pueda ser aprobado y indicale lo que se hizo y lo que falta que tome decisison saul
+
+### Salida
+
+Se subió la rama `docs/inf-00-contrato-compartido` (`0ae290a..e9c751c`: correcciones `3324aa2` e historial `e9c751c`) y se publicó un comentario en el PR #13 (https://github.com/Optus-development-team/tilcai-infrastructure/pull/13#issuecomment-7357350319) dirigido a SaulChoque: respuesta a sus tres puntos, cómo se comprobó, lo que no está hecho y ocho decisiones que necesita de él (huecos con Core, admisión y envío unidos, comisión, cuota del vault, flags y owner, firma de fixtures, fecha de cierre, quién da los datos de la instancia). No se subió la rama de INF-01 ni `.claude/`. Esta entrada sale con el próximo commit.
+
+## 2026-12-02T21:24:52Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (solo lectura de TilcAI/tilcai-core PR #10)
+
+### Prompt
+
+> ok mura revisa los cambios que se hicieron en el corre con el ultimo mensaje de Saul https://github.com/TilcAI/tilcai-core/pull/10
+
+### Salida
+
+Revisión de TilcAI/tilcai-core PR #10 (sin cambios en ningún repo). El último mensaje de Saúl allí es de las 06:15 UTC y es anterior a INF-00; lo nuevo es el commit `b545435` (20:20 UTC, autor distinto de Saúl) «align proposed fixtures with INF-00 observations». Verificado: sus 11 transiciones coinciden con `uncertainty.json` de INF-00 (0 diferencias) y con `e9c751c`; Core pasa typecheck y 59/60 pruebas (el fallo es el EPERM de enlace simbólico en Windows ya conocido). Core corrige `transfer` a false/false/false e `inspectionEnabled` a false, y añade los bloques `reservations`, `disbursements` y `orders`. Error nuestro detectado: los ids reales son `vault_disbursement_<uuid>`, no `vault_disb_*` (Core lo copió de nuestros fixtures); además dijimos que Core dejaba `inspectionEnabled` en true «por defecto» cuando era un valor del fixture. Pendiente de decisión del usuario: corregir esas dos cosas en INF-00.
+
+## 2026-12-02T21:43:03Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (solo lectura de TilcAI/tilcai-core PR #10)
+
+### Prompt
+
+> pero reviste lo que esta en el enlace que te mande esos ajuste y correciones ya realizo saul quiero que ya para teminar la issue de inf-00 ya este o que mas falta
+
+### Salida
+
+Corrección a la entrada anterior: el commit `b545435` de Core es de la cuenta `SaulChoque` (nombre de git «Yon»); dije que el autor era otra persona y era un error. INF-00 se actualizó con su respuesta: ids de los fixtures corregidos a `vault_disbursement_<id>` (el parser real rechazaba `vault_disb_*`) con una prueba que lo fija en fixtures y en la respuesta real de la API; hallazgos 1 y 6 marcados como corregidos en Core `b545435`; nueva sección con lo que Core deja pendiente (huecos, información perdida, idempotencia, adaptador, comisión, errores, Stellar). typecheck y lint limpios, 341/341. Commit local, sin push. INF-00 sigue abierta: faltan decisiones humanas y los datos de la instancia.
+
+## 2026-12-02T21:53:18Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (solo lectura de TilcAI/tilcai-core PR #10)
+
+### Prompt
+
+> en este repo de tilci core ya se hizo lo siguiente https://github.com/TilcAI/tilcai-core/pull/10/changes/683dfbde05f2f22ef845fed701bc520d0a81ab51 ya rwalizo y tomo decisiones de los huecos de core para que avnces en el 00
+
+### Salida
+
+Revisado el commit `683dfbd` de Core (SaulChoque, 21:42 UTC, `feat(core)!`, candidato 0.3.0 sin publicar; 56/57 pruebas, el fallo es el EPERM de enlaces simbólicos de Windows). Saúl resolvió los huecos T2, T3 y T7 rediseñando el modelo: el pago es `PENDING|SETTLED|FAILED` y la incertidumbre es el estado `UNKNOWN` de un intento de envío; `PREPARED/SENT/UNCERTAIN` desaparecen; solo se admite un intento sin resolver. También adoptó la regla de comisión `ceil` y separó admitir/enviar/reenviar/inspeccionar. INF-00 se actualizó: equivalente 0.3.0 de las 11 transiciones en `uncertainty.json › core030` con una prueba contra el grafo de intentos de Core, contrato §4, §5 y §9 al día, y el fixture de compatibilidad que Core borró ya no se cita como existente. Quedan dos preguntas nuevas para Core (T8/T11: reenvío con un intento incierto sin cerrar; T7: si el `failed` del relayer basta como evidencia). 342/342 pruebas, typecheck y lint limpios. Commit local, sin push.
+
+
+## 2026-12-02T23:11:51Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (solo lectura de TilcAI/tilcai-core PR #10)
+
+### Prompt
+
+> pasa todos los requerimientos T para verlos en el core para saul por aqui a detalle
+
+### Salida
+
+Se entregó en el chat el detalle de las 11 transiciones T1–T11 del vault: disparo y línea de `vault/service.ts`, evento de Core 0.3.0 (`START_ATTEMPT`, `OBSERVE_ATTEMPT`, `SETTLE`, `DECLARE_FAILED`) con sus campos obligatorios, y lo que Core debe confirmar. Requisitos transversales detectados: el adaptador no expone `eventIndex` ni «finalizado» (Core los exige en la evidencia de liquidación), el vault no guarda un registro por intento (solo un contador y `lastError`), el reintento borra el `submissionId` anterior, la unicidad de `reference` es por vault y no por tenant/entorno, y `reconcile` ejecuta un paso. Sin cambios de código ni de archivos.
+
+## 2026-12-02T23:23:02Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> lo que me pasaste las instrucciones del t ponlo todo en un comentario de la pr
+
+### Salida
+
+Se publicó en el PR #13 el detalle de T1–T11 (https://github.com/Optus-development-team/tilcai-infrastructure/pull/13#issuecomment-7361908897). Error mío: no había leído antes el comentario de SaulChoque de las 22:20 UTC, que anuncia los commits `80279e3` y `30edc32` (runtime migrado a Core 0.3.0, vault anterior eliminado) y ya contesta las dos preguntas abiertas; mi comentario analiza el código anterior a esos commits y dice que Infrastructure sigue en 0.2.0, lo cual ya no es cierto en la rama. La rama local diverge 2/2 de la remota y mezclar da conflicto en cuatro archivos; no se hizo merge, rebase ni push. Pendiente de decisión del usuario: aclarar el comentario y revisar `80279e3` contra T1–T11.
+
+## 2026-12-03T00:45:06Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (solo lectura de TilcAI/tilcai-core)
+
+### Prompt
+
+> realiza lo que es los cambios y de saul en este comentario https://github.com/Optus-development-team/tilcai-infrastructure/pull/13#issuecomment-7363144621 realuzalo y acabalo ya la issue
+
+### Salida
+
+Comentario de SaulChoque (HEAD `30edc32`) atendido sobre esa misma versión. Mis dos commits locales anteriores (`3216180`, `3836601`) se contrastaron con su rama y quedaron superados (ids, `inspectionEnabled` y el modelo `PREPARED/SENT/UNCERTAIN` ya no existen en el HEAD); se conservan solo en la rama local `backup/inf-00-local-3836601`, y sus entradas de historial se rescataron aquí. Cambios nuevos: matriz T1–T11 (`test/fixtures/inf-00/transitions.json` y `test/unit/inf-00-t-matrix.test.ts`, 18 pruebas) con T7 dividido en rechazo inicial, `failed` genérico y reversión probada, y T8/T11 verificando que ningún tiempo autoriza otro envío; criterio de finalidad por red (EVM `EVM_MIN_CONFIRMATIONS(_MAINNET)` = 1 por defecto, Stellar fijo en 1) con pruebas de que por debajo del mínimo no se liquida ni se cierra por reversión; contrato §5.1, §5.2, §8 y §9 al día. Verificado por mutación (reenviar con UNKNOWN, cerrar con `failed` genérico, liquidar sin confirmaciones). 372/372 pruebas, typecheck y lint limpios, con un Core 0.3.0 construido localmente desde `683dfbd` (el registro da 401 aquí). El comentario anterior de este PR (T1–T11 del modelo viejo) queda sustituido por esta matriz. INF-00 NO se cierra: el propio comentario de Saúl y el contrato piden mantenerla abierta hasta la inspección real de la instancia, la línea base, el acuerdo de fixtures y consumidores, la tarifa de producción, el calendario y el CI con acceso al paquete privado. Commit local, sin push.

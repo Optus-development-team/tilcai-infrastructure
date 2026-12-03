@@ -130,6 +130,52 @@ La admisión conserva errores del backend: INVALID_INPUT 400, IDEMPOTENCY_CONFLI
 409, SERVICE_UNAVAILABLE 503, y PAUSED/PAYMENT_LIMIT/BUDGET 422. Los errores de Infra siguen
 usando el envelope `tilcai-shared-v2`; no se afirma que emita todos los códigos existentes en Core.
 
+### 5.1 Matriz T1-T11 contra el modelo actual
+
+Los once escenarios de la revisión de JHAMILCALI se conservan como regresiones
+(`test/fixtures/inf-00/transitions.json`, conducidos por `test/unit/inf-00-t-matrix.test.ts` con el
+servicio real y dobles de cadena y relayer). La columna «Vault anterior» describe el estado y el
+booleano `uncertain` que ya no existen; T7 se divide en tres casos, como pidió la revisión del PR.
+
+| Id | Vault anterior | Escenario | Resultado actual |
+| --- | --- | --- | --- |
+| T1 | REQUESTED → SUBMITTED | el relayer acepta | PENDING; intento ACCEPTED |
+| T2 | REQUESTED → REQUESTED* | sin respuesta del relayer | PENDING; intento UNKNOWN, RELAYER_TIMEOUT, sin submissionId |
+| T3 | REQUESTED → CONFIRMED | id ya pagado, sin intento local | SETTLED sin intentos; evidencia con eventIndex |
+| T4 | REQUESTED → FAILED | maxAttempts = 1 y rechazo explícito | FAILED (EXECUTION_EXHAUSTED); la reserva sigue HELD |
+| T5 | SUBMITTED → SUBMITTED* | minada sin el evento esperado | PENDING; ACCEPTED → UNKNOWN, RECEIPT_MISMATCH |
+| T6 | SUBMITTED → CONFIRMED | minada con el evento esperado | SETTLED; intento CONFIRMED |
+| T7a | SUBMITTED → REQUESTED | rechazo inicial explícito (previo a aceptar) | intento REJECTED con cierre REJECTED_BY_PROVIDER; un intento nuevo liquida; misma obligación |
+| T7b | SUBMITTED → REQUESTED | `failed` genérico del relayer tras aceptar | intento UNKNOWN, EVIDENCE_UNAVAILABLE; no cierra ni reenvía |
+| T7c | SUBMITTED → REQUESTED | reversión probada con las confirmaciones mínimas | intento REVERTED con cierre REVERTED_ON_CHAIN; un intento nuevo liquida |
+| T8 | REQUESTED* → SUBMITTED* | UNKNOWN sin submissionId; pasan 60 s y 10 min | sin segundo envío; sigue UNKNOWN |
+| T9 | REQUESTED* → CONFIRMED | el envío sin respuesta sí se minó | SETTLED; el intento UNKNOWN pasa a CONFIRMED |
+| T10 | SUBMITTED* → CONFIRMED | el evento vuelve a verse tras una discrepancia | SETTLED; el intento UNKNOWN pasa a CONFIRMED |
+| T11 | SUBMITTED* → REQUESTED* | UNKNOWN con submissionId y `failed` repetido durante 20 min | sin segundo envío; sigue UNKNOWN |
+
+**T8 y T11:** mientras persiste la incertidumbre no hay otro intento ni fallo definitivo, ni siquiera
+agotando `maxAttempts`. Lo impide el servicio (retorna sin `submissionId` y comprueba
+`hasUnresolvedAttempt`) y también Core (`START_ATTEMPT` y `DECLARE_FAILED` fallan con un intento sin
+resolver). **T7:** solo un rechazo explícito previo a la aceptación o una reversión probada en cadena
+cierran un intento; un `failed` genérico no. Verificado por mutación: reenviar con un intento UNKNOWN,
+cerrar con un `failed` genérico y liquidar sin confirmaciones hacen fallar esta matriz.
+
+### 5.2 Criterio de finalidad por red
+
+`SettlementEvidence.finalized: true` se construye cuando las confirmaciones del recibo alcanzan el mínimo
+configurado de la red; por debajo no se liquida y una reversión tampoco cierra el intento.
+
+| Red | Criterio hoy | Configuración |
+| --- | --- | --- |
+| Redes EVM del vault | confirmaciones ≥ N | `EVM_MIN_CONFIRMATIONS` y `EVM_MIN_CONFIRMATIONS_MAINNET`; por defecto **1** (también en `.env.example`) |
+| Stellar | un ledger cerrado | fijo en `app-context.ts`: 1 |
+
+Es un conteo de confirmaciones, **no** la etiqueta `finalized` del RPC, y 1 confirmación no se ha
+acordado como política de finalidad de ninguna red. Los valores por defecto y el comportamiento por
+debajo del mínimo están fijados por pruebas; **el valor efectivo de cada instancia no se leyó**
+(`verifiedOnInstance: false`). Antes de habilitar operación: acordar el mínimo por red con quien
+opera la instancia, comprobar las variables del despliegue y que el RPC cumple esa política.
+
 ## 6. Política y permisos
 
 `VAULT_POLICY_JSON` debe contener los siete booleanos de Capability. Por defecto implemented
@@ -170,6 +216,9 @@ del paquete publicado; las de servicio verifican envíos, crash/leases, reverts,
 reintento con otro intento, snapshot vencido, dos conexiones SQLite, rollback, estado terminal
 y cuota cero. Se conservan las regresiones financieras de Jhamil con expectativas actualizadas.
 No se usa comparación de texto fuente como sustituto de probar comportamiento.
+La matriz T1-T11 y la finalidad (sección 5) tienen 18 pruebas propias. Las comprobaciones locales de
+esta matriz usaron un Core 0.3.0 **construido localmente desde `683dfbd`** (el registro privado devuelve
+401 en esa máquina), no el tarball publicado: no sustituyen al CI.
 
 ## 9. Lo pendiente para cerrar INF-00
 
@@ -177,6 +226,10 @@ No se usa comparación de texto fuente como sustituto de probar comportamiento.
 - Revisión conjunta de fixtures y consumidores SDK/Optipagos contra Core 0.3.0.
 - Tarifa de producción y calendario/reparto de INF-06 y SDK-01.
 - Provisión operativa del registro/política y conciliación/archivo del ledger anterior antes del despliegue.
+- Acordar y verificar la política de finalidad por red (sección 5.2) con la configuración real de la instancia.
+- Repetir el CI de Infrastructure con acceso de lectura a `@tilcai/core@0.3.0`: la ejecución
+  [46983470059](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/46983470059)
+  falló en `npm ci` con 403 y sus pruebas no llegaron a correr; el CI de Core no lo sustituye.
 - Rampa con evidencia bancaria autenticada, devolución verificada y P2P siguen siendo trabajo aparte.
 
 Estas tareas no se consideran resueltas por tener pruebas offline correctas. Se mantiene
