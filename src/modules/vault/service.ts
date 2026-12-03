@@ -161,6 +161,7 @@ export class VaultDisbursementService {
       pendingAtomic: this.d.repo.pendingAtomic(
         this.identity.address,
         this.identity.asset.network,
+        this.identity.asset,
       ),
     };
   }
@@ -213,6 +214,7 @@ export class VaultDisbursementService {
     const capacity = this.d.repo.capacityRevision(
       this.identity.asset.network,
       this.identity.address,
+      this.identity.asset,
     );
     const observedAt = this.d.clock.now().getTime();
     let snapshot: [
@@ -264,6 +266,7 @@ export class VaultDisbursementService {
             this.d.repo.capacityRevision(
               this.identity.asset.network,
               this.identity.address,
+              this.identity.asset,
             ) ||
           now - observedAt > 30_000 ||
           Math.floor(now / 86_400_000) !== Math.floor(observedAt / 86_400_000)
@@ -317,10 +320,12 @@ export class VaultDisbursementService {
     return { httpStatus: 201, replayed: false, disbursement: d };
   }
   async processDue(limit = 20): Promise<number> {
+    // Only this vault's frozen obligations: after a rotation the previous vault's work is not ours.
     const due = this.d.repo.listDue(
       this.now(),
       limit,
       this.identity.asset.network,
+      { address: this.identity.address, asset: this.identity.asset },
     );
     for (const work of due) {
       try {

@@ -150,6 +150,37 @@ table. Removing the registry (its triggers, then the table) would be a manual op
 never part of a deployment. Production database recovery uses a backup, following the existing
 [deployment and restore documentation](../../../deploy/README.md); this change adds no production DROP step.
 
+## Financial isolation and vault rotation (INF-03)
+
+The vault service runs on Core 0.3.0's obligation/attempt aggregate (migration 12); INF-03 adds no second
+state machine and **no migration**. What it fixes and guarantees:
+
+- **Identity from the registry.** `business-vault-identity.ts` turns the tenant's ACTIVE registry entry into Core's
+  `VaultIdentity`: `vaultId` is a hash of the registry slot (tenant, environment, network, asset), so it **stays
+  the same across rotations**; `version` and `address` come from the row. Retired versions never resolve, and only
+  EVM ERC-20 vaults resolve today (any other family fails instead of being guessed). The vault module still does
+  not import the registry: it receives the identity through `VaultDeps.identity`.
+- **Frozen at admission.** Every obligation stores the whole identity it was admitted under. A rotation never
+  rewrites it, so IDs, amounts, attempts and events stay as they were (tested with two vaults on one network).
+- **Replay before the active vault.** The tuple tenant/environment/operation/key is checked first, so a replay works
+  after a rotation, with the new vault down, or with admission disabled. Two tenants can use the same key and the
+  same commercial reference. A changed payload under the same key is `IDEMPOTENCY_CONFLICT`.
+- **One payout per commercial reference.** `vault_payments` already has a unique index on
+  (tenant, environment, external_ref), independent of the vault: after a rotation a new key with the same reference
+  is `DUPLICATE` and nothing is sent. A test pins that index.
+- **Capacity belongs to the physical vault** (network + address + asset), summed across tenants. FAILED obligations
+  keep their HELD reservation until an explicit, verified release. Admission re-reads the pending total inside the
+  insert transaction, so two concurrent admissions cannot both take the last capacity.
+- **The work queue is per vault.** `listDue` takes the vault: before, the service for the new vault listed every
+  PENDING obligation of the network, including those frozen to the rotated-out vault, which it cannot process
+  (`original vault adapter unavailable`); they filled its LIMIT and were retried forever.
+
+**Not done here.** INF-04 builds one service per vault that still has registry entries *or* pending obligations (a
+retired vault must keep a service until its work finishes) and selects it per request; INF-02 adds the
+authorization boundary. A pre-Core-0.3 ledger (`vault_disbursements` rows) is still not converted: the repository
+refuses to start until it is reconciled and archived. Tests use fictitious addresses and fake vaults; nothing was
+run against the testnet instance.
+
 ## Tests
 
 `test/unit/repository-sqlite.test.ts` runs `test/support/repository-contract.ts`, written only against the

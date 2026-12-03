@@ -35,16 +35,18 @@ export class FakeVault implements VaultPort {
   /** False = the Disbursed event cannot be located (out of the searched range). */
   eventsVisible = true;
   private counter = 0;
+  /** A second physical vault on the same network (rotation, multi-vault tests) only needs another address. */
+  constructor(private readonly addr: Hex = VAULT) {}
 
   address() {
-    return VAULT;
+    return this.addr;
   }
   async blockNumber() {
     return this.head;
   }
   async status(): Promise<VaultStatus> {
     return {
-      address: VAULT,
+      address: this.addr,
       owner: OWNER,
       operator: this.operator,
       paused: this.paused,
@@ -58,7 +60,7 @@ export class FakeVault implements VaultPort {
     return this.paid.get(id32)?.amount ?? 0n;
   }
   parseRecipient(to: string): Hex {
-    if (!/^0x[0-9a-fA-F]{40}$/.test(to) || sameHex(to, `0x${"00".repeat(20)}`) || sameHex(to, VAULT)) throw new TypeError("to must be an EVM address other than the vault");
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to) || sameHex(to, `0x${"00".repeat(20)}`) || sameHex(to, this.addr)) throw new TypeError("to must be an EVM address other than the vault");
     return to.toLowerCase() as Hex;
   }
   encodeDisburse(id32: Hex, to: string, amount: bigint) {

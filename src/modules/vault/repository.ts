@@ -6,7 +6,11 @@ import {
   type VaultDisbursement,
   type VaultEvent,
 } from "tilcai-core/vault";
-import { paymentIdempotencyNamespace } from "tilcai-core/payments";
+import {
+  paymentIdempotencyNamespace,
+  sameAsset,
+  type PaymentAsset,
+} from "tilcai-core/payments";
 
 export class ConcurrentUpdateError extends Error {
   constructor() {
@@ -31,9 +35,16 @@ export interface VaultRepository {
     environment: "testnet" | "mainnet",
     key: string,
   ): VaultDisbursement | undefined;
-  capacityRevision(network: string, vault: string): number;
-  pendingAtomic(vault: string, network: string): bigint;
-  listDue(now: string, limit: number, network: string): Work[];
+  /** Capacity belongs to one physical vault: network + address (+ asset when given). Never to a tenant. */
+  capacityRevision(network: string, vault: string, asset?: PaymentAsset): number;
+  pendingAtomic(vault: string, network: string, asset?: PaymentAsset): bigint;
+  /** With `vault`, only the obligations frozen to that exact physical vault: a rotated-out vault must not occupy the new one's queue. */
+  listDue(
+    now: string,
+    limit: number,
+    network: string,
+    vault?: { address: string; asset: PaymentAsset },
+  ): Work[];
   work(id: string): Work;
   claim(
     id: string,
@@ -133,24 +144,38 @@ export class SqliteVaultRepository implements VaultRepository {
       return undefined;
     });
   }
-  pendingAtomic(vault: string, network: string): bigint {
+  pendingAtomic(vault: string, network: string, asset?: PaymentAsset): bigint {
     const rows = this.db
       .prepare("SELECT body FROM vault_payments WHERE vault=? AND network=?")
       .all(address(network, vault), network) as Row[];
     // Physical treasury capacity includes all tenants and FAILED obligations whose hold remains.
     return rows.reduce((n, row) => {
       const d = parseVaultDisbursement(JSON.parse(row.body));
+      if (asset && !sameAsset(d.vault.asset, asset)) return n;
       return n + (d.reservation.state === "HELD" ? BigInt(d.amountAtomic) : 0n);
     }, 0n);
   }
-  capacityRevision(network: string, vault: string): number {
-    return (
-      this.db
-        .prepare(
-          "SELECT COALESCE(SUM(capacity_revision),0) AS n FROM vault_payments WHERE network=? AND vault=?",
-        )
-        .get(network, address(network, vault)) as { n: number }
-    ).n;
+  capacityRevision(network: string, vault: string, asset?: PaymentAsset): number {
+    if (!asset)
+      return (
+        this.db
+          .prepare(
+            "SELECT COALESCE(SUM(capacity_revision),0) AS n FROM vault_payments WHERE network=? AND vault=?",
+          )
+          .get(network, address(network, vault)) as { n: number }
+      ).n;
+    const rows = this.db
+      .prepare(
+        "SELECT body,capacity_revision AS n FROM vault_payments WHERE network=? AND vault=?",
+      )
+      .all(network, address(network, vault)) as (Row & { n: number })[];
+    return rows.reduce(
+      (sum, row) =>
+        sameAsset(parseVaultDisbursement(JSON.parse(row.body)).vault.asset, asset)
+          ? sum + row.n
+          : sum,
+      0,
+    );
   }
   work(id: string): Work {
     const r = this.db
@@ -164,15 +189,34 @@ export class SqliteVaultRepository implements VaultRepository {
       nextCheckAt: r.next_check_at,
     };
   }
-  listDue(now: string, limit: number, network: string): Work[] {
+  listDue(
+    now: string,
+    limit: number,
+    network: string,
+    vault?: { address: string; asset: PaymentAsset },
+  ): Work[] {
     const rows = this.db
       .prepare(
         `SELECT p.id FROM vault_payments p JOIN vault_work w USING(id)
-      WHERE p.network=? AND json_extract(p.body,'$.status')='PENDING' AND w.next_check_at<=?
-        AND (w.lease_until IS NULL OR w.lease_until<=?) ORDER BY w.next_check_at,p.id LIMIT ?`,
+      WHERE p.network=? AND (? IS NULL OR p.vault=?) AND json_extract(p.body,'$.status')='PENDING' AND w.next_check_at<=?
+        AND (w.lease_until IS NULL OR w.lease_until<=?) ORDER BY w.next_check_at,p.id`,
       )
-      .all(network, now, now, limit) as { id: string }[];
-    return rows.map((r) => this.work(r.id));
+      .all(
+        network,
+        vault ? address(network, vault.address) : null,
+        vault ? address(network, vault.address) : null,
+        now,
+        now,
+      ) as { id: string }[];
+    // The asset is inside the frozen body: filter it here so the LIMIT only counts this vault's work.
+    const work: Work[] = [];
+    for (const r of rows) {
+      const w = this.work(r.id);
+      if (vault && !sameAsset(w.disbursement.vault.asset, vault.asset)) continue;
+      work.push(w);
+      if (work.length === limit) break;
+    }
+    return work;
   }
   claim(
     id: string,

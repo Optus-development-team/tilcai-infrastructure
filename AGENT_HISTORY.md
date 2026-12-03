@@ -5929,6 +5929,11 @@ Dejé una [guía local](/run/media/nobarasaul/NV3aca/proyectos/optus/optipagos/t
 
 - **Sesión:** n/d
 - **Rama:** main
+
+## 2026-12-03T05:26:32Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults
 - **Repositorios:** Optus-development-team/tilcai-infrastructure
 
 ### Prompt
@@ -5965,3 +5970,22 @@ Revisé y aprobé el [PR #14](https://github.com/Optus-development-team/tilcai-i
 - Cambios locales subidos a `main`: guía de dependencias, plantilla de issues e historial.
 
 La función sigue apagada; el vault real y su integración quedan en INF-05 e INF-04.
+> ok con los cambios que tenemos supe a al pr con un comentario para que ya cierre lo que es la issue
+
+### Salida
+
+Se subió c54a562 al PR #14 (migrationsLatest = 13) y se comentó en el PR con el checklist de #2 punto por punto, lo que queda fuera por diseño (INF-05, INF-04) y los dos pasos para cerrar: CI con Core publicado (solo corre por workflow_dispatch, no se lanzó) y revisión cruzada de Saúl. No se cerró la issue ni se tocó el tablero. Entrada sin commit.
+
+## 2026-12-03T06:01:10Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-03-aislamiento-reservas
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ok ya nos aprobaron lo que es la issue de la inf-01 ahora trabajaremos en lo que es https://github.com/Optus-development-team/tilcai-infrastructure/issues/3#issue-6736222743 en la issue de la inf-03 raliza de la mejor manera en un rama nueva
+
+### Salida
+
+INF-01 (#2) cerrada y fusionada (PR #14, 586f27b). Rama nueva `feat/inf-03-aislamiento-reservas` desde `origin/main` (b94be80), solo local. Se encontró y corrigió un fallo real de rotación: la cola de trabajo (`listDue`) era por red, así que el servicio del vault nuevo listaba las obligaciones congeladas al vault anterior, que no puede procesar, y llenaban su LIMIT reintentándose sin fin. Cambios: `listDue` y la capacidad (`pendingAtomic`, `capacityRevision`) por vault físico exacto (red + dirección + activo); nuevo `modules/tenants/business-vault-identity.ts` (identidad de Core desde el registro de INF-01, vaultId lógico estable en la rotación); `FakeVault` con dirección configurable; 13 pruebas nuevas (`inf-03-isolation.test.ts`) con dos vaults de prueba en la misma red, dos tenants, replay, referencia comercial, capacidad, cola, crash y concurrencia; tres mutaciones hacen fallar la suite. Sin migración. typecheck y lint limpios, 424/424 con un Core 0.3.0 construido localmente. No se probó contra la instancia testnet; la conexión al runtime es INF-04. Sin push: el sistema de permisos lo bloqueó por no haberlo pedido el usuario.
