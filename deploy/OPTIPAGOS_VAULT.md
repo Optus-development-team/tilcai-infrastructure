@@ -22,6 +22,13 @@ permiso de creación con el presupuesto de AVAX del deployer. El fondeo y el cam
 requieren su propia autorización operativa. Revisa los prerrequisitos del
 [runbook mainnet](MAINNET_DEPLOYMENT.md#1-prerrequisitos-y-separación).
 
+El límite del piloto de Optipagos es **100 USDC acumulados por usuario durante todo el
+piloto**. Es independiente del tope por desembolso y del tope diario global que recibe
+el constructor. Antes de habilitar pagos, la capa que autentica al usuario debe aplicar
+este límite por su ID estable, aunque cambie de wallet. Para que los reintentos y envíos
+simultáneos no lo excedan, el control debe contar los pagos confirmados y las reservas
+pendientes, y reservar cada operación una sola vez.
+
 ## Compilar y preparar solo el vault
 
 Usa un commit revisado del repositorio. Compilación ensayada con Foundry 1.5.1, solc 0.8.28, la
