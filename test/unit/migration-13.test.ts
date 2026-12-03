@@ -9,7 +9,7 @@ import { migrate, openDatabase } from "../../src/db/sqlite.ts";
 import { tempDir } from "../support/sca.ts";
 
 type Row = Record<string, any>;
-const migration = MIGRATIONS.find((m) => m.id === 12)!;
+const migration = MIGRATIONS.find((m) => m.id === 13)!;
 const backfill = migration.sql.slice(migration.sql.indexOf("-- BEGIN INF-01 BACKFILL"));
 const NOW = "2026-11-02T10:00:00.000Z";
 // Fictitious fixtures only: these are not deployed vaults or an Optipagos allocation.
@@ -18,7 +18,7 @@ const ADDRESS_B = `0x${"0".repeat(38)}fb`;
 const ADDRESS_C = `0x${"0".repeat(38)}fc`;
 const FAKE_ASSET = `eip155:43113/erc20:0x${"0".repeat(38)}aa`;
 
-function previousDb(t: TestContext, upTo = 11): DatabaseSync {
+function previousDb(t: TestContext, upTo = 12): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   migrate(db, upTo);
@@ -60,23 +60,23 @@ function snapshot(db: DatabaseSync) {
   return tables.map(({ name, sql }) => ({ name, sql, rows: db.prepare(`SELECT * FROM "${name}"`).all().map((r) => ({ ...r })) }));
 }
 
-test("migration 12 creates an empty registry on a fresh database with valid foreign keys", (t) => {
+test("migration 13 creates an empty registry on a fresh database with valid foreign keys", (t) => {
   const db = openDatabase(":memory:");
   t.after(() => db.close());
   assert.equal(db.prepare("SELECT count(*) AS n FROM business_vaults").get()!.n, 0);
-  assert.equal(db.prepare("SELECT max(id) AS id FROM schema_migrations").get()!.id, 12);
+  assert.equal(db.prepare("SELECT max(id) AS id FROM schema_migrations").get()!.id, 13);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   assert.equal(db.prepare("PRAGMA integrity_check").get()!.integrity_check, "ok");
 });
 
-test("migration 12 preserves every old table, disbursement ID, atomic amount and event without assigning Optipagos", (t) => {
+test("migration 13 preserves every old table, disbursement ID, atomic amount and event without assigning Optipagos", (t) => {
   const db = previousDb(t);
   seed(db);
   const before = snapshot(db);
   const applied = db.prepare("SELECT * FROM schema_migrations ORDER BY id").all();
   migrate(db);
   assert.deepEqual(snapshot(db), before);
-  assert.deepEqual(db.prepare("SELECT * FROM schema_migrations WHERE id <= 11 ORDER BY id").all(), applied);
+  assert.deepEqual(db.prepare("SELECT * FROM schema_migrations WHERE id <= 12 ORDER BY id").all(), applied);
   const rows = db.prepare("SELECT * FROM business_vaults ORDER BY network, version").all() as Row[];
   assert.equal(rows.length, 5, "three Fuji versions, one C-Chain, one Monad");
   assert.deepEqual([...new Set(rows.map((r) => r.tenant_id))], ["tenant_legacy"]);
@@ -142,10 +142,10 @@ test("backfill SQL itself is idempotent and never reactivates a retired registry
 
 test("reopening a migrated database file twice adds neither vaults nor migration records", () => {
   const { dir, cleanup } = tempDir();
-  const path = join(dir, "migration-12.db");
+  const path = join(dir, "migration-13.db");
   try {
     const old = new DatabaseSync(path);
-    migrate(old, 11);
+    migrate(old, 12);
     seed(old);
     const original = snapshot(old);
     old.close();
@@ -157,7 +157,7 @@ test("reopening a migrated database file twice adds neither vaults nor migration
         const current = db.prepare("SELECT * FROM business_vaults ORDER BY id").all();
         if (n === 0) expected = current;
         else assert.deepEqual(current, expected);
-        assert.equal(db.prepare("SELECT count(*) AS n FROM schema_migrations WHERE id = 12").get()!.n, 1);
+        assert.equal(db.prepare("SELECT count(*) AS n FROM schema_migrations WHERE id = 13").get()!.n, 1);
       } finally { db.close(); }
     }
   } finally { cleanup(); }
@@ -184,7 +184,7 @@ test("malformed historical vaults are skipped without blocking valid imports or 
   migrate(db);
   assert.deepEqual(snapshot(db), before);
   assert.deepEqual(db.prepare("SELECT address FROM business_vaults").all().map((r) => r.address), [ADDRESS_A]);
-  assert.equal(db.prepare("SELECT max(id) AS id FROM schema_migrations").get()!.id, 12);
+  assert.equal(db.prepare("SELECT max(id) AS id FROM schema_migrations").get()!.id, 13);
 });
 
 test("historical timestamps in the future cannot block retirement or migration startup", (t) => {

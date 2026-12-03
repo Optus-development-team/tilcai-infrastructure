@@ -10,7 +10,7 @@ import { migrate, openDatabase } from "../../src/db/sqlite.ts";
 import { DomainError } from "../../src/shared/errors.ts";
 import { runTenantCli } from "../../src/modules/tenants/admin-cli.ts";
 import { canonicalizeVaultKey, SqliteBusinessVaultAdmin } from "../../src/modules/tenants/business-vaults.ts";
-import type { BusinessVaultInput, BusinessVaultKey } from "../../src/modules/tenants/ports.ts";
+import type { BusinessVaultInput } from "../../src/modules/tenants/ports.ts";
 import { SqliteTenantRegistry } from "../../src/modules/tenants/registry.ts";
 import { TestClock, tempDir } from "../support/sca.ts";
 
@@ -138,14 +138,16 @@ test("known-network environment, CAIP-2, CAIP-19 and family address validation r
   assert.deepEqual(await vaults.listVaults(input.tenantId), []);
 });
 
-test("mixed-case INF-00 mainnet asset normalizes exactly to the asset imported by migration 12", (t) => {
-  const flows = JSON.parse(readFileSync(new URL("../fixtures/inf-00/flows.json", import.meta.url), "utf8"));
-  const mainnet = flows.cases.find((c: BusinessVaultKey) => c.network === "eip155:43114");
+test("mixed-case INF-00 mainnet asset normalizes exactly to the asset imported by migration 13", (t) => {
+  // INF-00 (ACCEPTED): el activo de mainnet con mayúsculas mezcladas vive en capabilities.json.
+  const caps = JSON.parse(readFileSync(new URL("../fixtures/inf-00/capabilities.json", import.meta.url), "utf8"));
+  const mainnet = caps.networks.find((n: { id: string }) => n.id === "eip155:43114");
   assert.ok(mainnet);
-  const key = canonicalizeVaultKey({ environment: "mainnet", network: mainnet.network, assetId: mainnet.assetId, address: ADDRESS_A });
+  const assetId = `${mainnet.asset.network}/erc20:${mainnet.asset.contract}`;
+  const key = canonicalizeVaultKey({ environment: "mainnet", network: mainnet.asset.network, assetId, address: ADDRESS_A });
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  migrate(db, 11);
+  migrate(db, 12);
   db.prepare(`INSERT INTO vault_disbursements
     (id,state,network,vault,to_address,amount_atomic,idempotency_key,request_hash,from_block,next_check_at,created_at,updated_at)
     VALUES ('fixture','REQUESTED','eip155:43114',?,?,'1','fixture','fixture','1','x','2026-01-01T00:00:00.000Z','x')`)
@@ -170,7 +172,7 @@ test("a vault imported by the historical backfill remains legacy-owned even afte
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec("PRAGMA foreign_keys = ON");
-  migrate(db, 11);
+  migrate(db, 12);
   db.prepare(`INSERT INTO vault_disbursements
     (id,state,network,vault,to_address,amount_atomic,idempotency_key,request_hash,from_block,next_check_at,created_at,updated_at)
     VALUES ('legacy-fixture','CONFIRMED','eip155:43113',?,?,'1','legacy-fixture','fixture','1','x','2026-01-01T00:00:00.000Z','x')`)

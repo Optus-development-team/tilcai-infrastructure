@@ -74,7 +74,7 @@ test("enabled sync imports only the three mapped EVM networks with canonical ide
 test("backfilled addresses are skipped without overwriting evidence or reactivating retired history", (t) => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  migrate(db, 11);
+  migrate(db, 12);
   db.prepare(`INSERT INTO vault_disbursements
     (id,state,network,vault,to_address,amount_atomic,idempotency_key,request_hash,from_block,next_check_at,created_at,updated_at)
     VALUES ('fixture','CONFIRMED','eip155:43113',?,?,'1','fixture','fixture','1','x','2026-01-01T00:00:00.000Z','x')`)

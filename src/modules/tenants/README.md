@@ -76,7 +76,7 @@ Add `--json` for machine output. Defaults for a new tenant: 20 accounts and 200 
 
 ## Business vault registry (INF-01)
 
-`business-vaults.ts` implements `BusinessVaultAdmin` over the additive migration 12 registry. Administrative
+`business-vaults.ts` implements `BusinessVaultAdmin` over the additive migration 13 registry. Administrative
 registration grants no payment capability, changes no on-chain permission and performs no deployment or RPC call.
 The payment routes and workers continue using their existing configuration.
 
@@ -144,7 +144,7 @@ GROUP BY network;
 The migration fixtures cover two omitted non-EVM rows (Stellar and an unknown network), plus four malformed
 EVM rows in a separate case; these are test counts, not instance measurements.
 
-**Rollback.** Migration 12 is additive and the flag defaults to off. Payment code never reads this registry,
+**Rollback.** Migration 13 is additive and the flag defaults to off. Payment code never reads this registry,
 so returning to the preceding code version requires no database change: the old version ignores the extra
 table. Removing the registry (its triggers, then the table) would be a manual operation on a restored copy,
 never part of a deployment. Production database recovery uses a backup, following the existing
