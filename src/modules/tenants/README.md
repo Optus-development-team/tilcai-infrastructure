@@ -230,3 +230,26 @@ IDs and schema from the target database before deployment.
 
 See [decision and plan](../../../docs/third-party-auth-plan.md) and
 [runbook](../../../docs/third-party-credentials.md) for the OAuth boundary and integration.
+
+## Vault routing by registry identity (INF-04)
+
+Off by default (`VAULT_REGISTRY_ROUTING=false`): the global per-network vault services keep working unchanged.
+With the flag on, `ctx.vaultRouter` (`modules/vault/router.ts`) selects the service by the full identity
+(tenant, vaultId, version, address, asset), never by network alone:
+
+- **Admission** resolves the tenant's ACTIVE registry vault (`resolveActiveVaultIdentity`). A tenant without one is
+  refused (`INVALID_INPUT`); there is no fallback to another tenant's or to the global vault.
+- **Everything that already exists** (GET, inspect, reconcile, worker) uses the identity frozen in the obligation, so
+  a retired vault keeps its own adapter until its work finishes.
+- **Isolation in the service:** `create` refuses another tenant (`FORBIDDEN`); `step` and `listDue` check
+  tenant/vaultId/version/address/asset, so no service processes another vault's payments on the same network.
+- **Without a relayer for a network** the router builds an `inspect` service (`ReadOnlyVaultSubmitter`, ADMIT/SUBMIT/
+  RESUBMIT closed): GET and inspection read the chain and never send; accepted attempts stay visible and a timeout
+  never authorizes a resend. The worker does not touch that network and logs it once.
+- **Policy per tenant and network:** `VAULT_TENANT_POLICIES_JSON='{"<tenantId>:<network>": <Capability>}'`. Only the
+  legacy operator inherits `VAULT_POLICY_JSON`; any other tenant without an entry is closed (`DISABLED_VAULT_POLICY`).
+- The legacy global vault keeps being reconciled by its own service; the router skips that identity.
+
+Limits: the `/v1/vault` routes stay operator-only (INF-02 authorizes tenants), so over HTTP the tenant is the
+legacy one; two-tenant isolation is exercised through the router and the shared database. Stellar vaults stay on the
+global service. The real instance is not updated here (INF-09 rehearses, INF-10 installs).

@@ -5,12 +5,22 @@ import {
   parseVaultDisbursement,
   type VaultDisbursement,
   type VaultEvent,
+  type VaultIdentity,
 } from "tilcai-core/vault";
 import {
   paymentIdempotencyNamespace,
   sameAsset,
   type PaymentAsset,
 } from "tilcai-core/payments";
+
+/** The exact vault a service may process. `vaultId`, `version` and `tenantId` narrow it further when given. */
+export interface VaultScope {
+  address: string;
+  asset: PaymentAsset;
+  vaultId?: string;
+  version?: number;
+  tenantId?: string;
+}
 
 export class ConcurrentUpdateError extends Error {
   constructor() {
@@ -39,12 +49,9 @@ export interface VaultRepository {
   capacityRevision(network: string, vault: string, asset?: PaymentAsset): number;
   pendingAtomic(vault: string, network: string, asset?: PaymentAsset): bigint;
   /** With `vault`, only the obligations frozen to that exact physical vault: a rotated-out vault must not occupy the new one's queue. */
-  listDue(
-    now: string,
-    limit: number,
-    network: string,
-    vault?: { address: string; asset: PaymentAsset },
-  ): Work[];
+  listDue(now: string, limit: number, network: string, vault?: VaultScope): Work[];
+  /** Distinct frozen identities (and their tenant) with PENDING work: the vaults a worker must still serve, retired ones included. */
+  pendingIdentities(): { tenantId: string; vault: VaultIdentity }[];
   work(id: string): Work;
   claim(
     id: string,
@@ -189,12 +196,7 @@ export class SqliteVaultRepository implements VaultRepository {
       nextCheckAt: r.next_check_at,
     };
   }
-  listDue(
-    now: string,
-    limit: number,
-    network: string,
-    vault?: { address: string; asset: PaymentAsset },
-  ): Work[] {
+  listDue(now: string, limit: number, network: string, vault?: VaultScope): Work[] {
     const rows = this.db
       .prepare(
         `SELECT p.id FROM vault_payments p JOIN vault_work w USING(id)
@@ -212,11 +214,31 @@ export class SqliteVaultRepository implements VaultRepository {
     const work: Work[] = [];
     for (const r of rows) {
       const w = this.work(r.id);
-      if (vault && !sameAsset(w.disbursement.vault.asset, vault.asset)) continue;
+      const d = w.disbursement;
+      if (
+        vault &&
+        (!sameAsset(d.vault.asset, vault.asset) ||
+          (vault.vaultId !== undefined && d.vault.vaultId !== vault.vaultId) ||
+          (vault.version !== undefined && d.vault.version !== vault.version) ||
+          (vault.tenantId !== undefined && d.tenantId !== vault.tenantId))
+      )
+        continue;
       work.push(w);
       if (work.length === limit) break;
     }
     return work;
+  }
+  pendingIdentities(): { tenantId: string; vault: VaultIdentity }[] {
+    const rows = this.db
+      .prepare("SELECT body FROM vault_payments WHERE json_extract(body,'$.status')='PENDING'")
+      .all() as Row[];
+    const seen = new Map<string, { tenantId: string; vault: VaultIdentity }>();
+    for (const row of rows) {
+      const d = parseVaultDisbursement(JSON.parse(row.body));
+      const key = JSON.stringify([d.tenantId, d.vault]);
+      if (!seen.has(key)) seen.set(key, { tenantId: d.tenantId, vault: d.vault });
+    }
+    return [...seen.values()];
   }
   claim(
     id: string,

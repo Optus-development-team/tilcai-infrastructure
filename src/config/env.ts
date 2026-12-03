@@ -32,6 +32,10 @@ const schema = z.object({
   MAINNET_TRANSACTIONS_ENABLED: flag,
   /** Optional registry import only; never enables a payment capability. */
   BUSINESS_VAULTS_ENABLED: flag,
+  /** INF-04: pick EVM vault services by the tenant's registry identity instead of the global per-network vault. Off by default. */
+  VAULT_REGISTRY_ROUTING: flag,
+  /** Per-tenant vault capabilities as `{"<tenantId>:<network>": Capability}`. A tenant without an entry has every operation disabled. */
+  VAULT_TENANT_POLICIES_JSON: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 
   // FX market data is shared by mainnet and testnet, credentials stay server-side.

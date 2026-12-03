@@ -14,6 +14,7 @@ import { registerSolanaRoutes } from "./solana-routes.ts";
 import { registerAccountRoutes } from "./accounts-routes.ts";
 import type { VaultDisbursement } from "../../modules/vault/domain.ts";
 import type { VaultDisbursementService } from "../../modules/vault/service.ts";
+import type { VaultMode } from "../../modules/vault/router.ts";
 import { Throttle } from "../../modules/monitor/service.ts";
 import { QR_WEBHOOK_PREFIX, registerQrCollectRoutes } from "../../modules/qrcollect/routes.ts";
 import { QR_MOCK_PREFIX, registerQrMock } from "../../modules/qrsimple/routes.ts";
@@ -314,14 +315,22 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
     throw new DomainError("SERVICE_UNAVAILABLE", `vault not configured for ${network ?? "the active environment"}`);
   };
   /** The service that owns a payout, found by its id through the shared repository. */
-  const vaultOfDisbursement = (id: string, tenantId: string): { service: VaultDisbursementService; disbursement: VaultDisbursement } => {
+  const vaultOfDisbursement = (id: string, tenantId: string, mode: VaultMode = "full"): { service: VaultDisbursementService; disbursement: VaultDisbursement } => {
+    // INF-04: the obligation's own frozen identity picks the service (also a retired vault); GET and inspection need no relayer.
+    if (ctx.vaultRouter) {
+      const disbursement = ctx.vaultRouter.mustGet(id, tenantId);
+      return { service: ctx.vaultRouter.forObligation(disbursement, mode), disbursement };
+    }
     const any = vaultOf();
     const disbursement = any.mustGet(id, tenantId);
     return { service: vaultOf(disbursement.vault.asset.network), disbursement };
   };
   app.get("/v1/vault", async (req, reply) => {
     const network = z.object({ network: z.enum(VAULT_NETWORKS).optional() }).parse(req.query).network;
-    const service = vaultOf(network);
+    const evm = ctx.vaultRouter && ctx.nets.evm.find((n) => n.id === (network ?? ctx.nets.avalanche.id));
+    const service = evm
+      ? await ctx.vaultRouter!.forAdmission(tenantOf(req), { family: "evm", network: evm.id, contract: evm.usdc.address })
+      : vaultOf(network);
     return send(reply, 200, { vault: service.identity, policy: service.policy, snapshot: await service.inspectStatus() });
   });
 
@@ -329,17 +338,20 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
     let input;
     try { input = parseVaultDisburseInput(req.body); } catch { throw new DomainError("INVALID_INPUT"); }
     if (input.idempotencyKey !== idemKey(req)) throw new DomainError("INVALID_INPUT", "idempotency header/body mismatch");
-    const result = await vaultOf(input.asset.network).create(input, tenantOf(req));
+    const service = ctx.vaultRouter ? await ctx.vaultRouter.forAdmission(tenantOf(req), input.asset) : vaultOf(input.asset.network);
+    const result = await service.create(input, tenantOf(req));
     return send(reply, result.httpStatus, result);
   });
 
   app.get<{ Params: { id: string } }>("/v1/vault/disbursements/:id", async (req, reply) => {
-    const { disbursement } = vaultOfDisbursement(req.params.id, tenantOf(req));
+    const { disbursement } = ctx.vaultRouter
+      ? { disbursement: ctx.vaultRouter.mustGet(req.params.id, tenantOf(req)) }
+      : vaultOfDisbursement(req.params.id, tenantOf(req));
     return send(reply, 200, { disbursement, checkedAt: new Date().toISOString(), submissionPerformed: false });
   });
 
   app.post<{ Params: { id: string } }>("/v1/vault/disbursements/:id/inspect", async (req, reply) => {
-    const { service, disbursement } = vaultOfDisbursement(req.params.id, tenantOf(req));
+    const { service, disbursement } = vaultOfDisbursement(req.params.id, tenantOf(req), "inspect");
     const next = await service.step(disbursement, true);
     return send(reply, 200, { disbursement: next, checkedAt: new Date().toISOString(), submissionPerformed: false });
   });

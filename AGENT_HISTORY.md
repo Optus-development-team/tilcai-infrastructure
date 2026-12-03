@@ -6073,3 +6073,17 @@ Para cerrar INF-03 (#3) faltan: la liberación explícita verificada de reservas
 ### Salida
 
 Se añadió `VaultDisbursementService.releaseReservation` (liberación explícita y verificada, solo NO_LIABILITY): exige obligación FAILED con reserva HELD, el servicio de su vault congelado y que la cadena muestre el id sin pagar; libera la capacidad pero no la referencia comercial; sin ruta HTTP (INF-02 autoriza). 3 pruebas nuevas; dos mutaciones (quitar la verificación en cadena y quitar la guarda de estado) hacen fallar la suite. typecheck, lint y 427/427 con un Core 0.3.0 local. Se subió al PR #16, se publicó la corrección del comentario anterior (la liberación sí existía en Core y en el repositorio; faltaba la operación verificada del servicio) y se lanzó el CI manual de la rama. REFUND_CONFIRMED no se ofrece (requiere un adaptador de reembolsos de confianza).
+
+## 2026-12-03T19:41:50Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> ok ahora inicializa con la issue https://github.com/Optus-development-team/tilcai-infrastructure/issues/5#issue-6736223845 pero en otra rama para que no tengan conflictos y levanta lo que es la pr
+
+### Salida
+
+INF-04 implementada en rama nueva apilada sobre INF-03: `VaultRouter` (selección por tenant/vaultId/versión/dirección/activo sin respaldo global), guardas de tenant y versión en `create`/`step`/`listDue`, servicio de solo lectura sin relayer (GET e inspección no envían), política por tenant y red, bandera `VAULT_REGISTRY_ROUTING` apagada por defecto, worker y API cableados. 435/435 pruebas (8 nuevas en `test/unit/inf-04-routing.test.ts`), lint y typecheck limpios; tres mutaciones rompen la suite. Límites: las rutas `/v1/vault` siguen solo para el operador (INF-02), Stellar sigue en el servicio global, sin despliegue (INF-09/INF-10).

@@ -33,7 +33,13 @@ import { RelayerClient } from "./modules/relayer/client.ts";
 import { ViemVault } from "./modules/vault/adapters/evm.ts";
 import { SorobanVault, StellarVaultSubmitter } from "./modules/vault/adapters/stellar.ts";
 import { SqliteVaultRepository } from "./modules/vault/repository.ts";
-import { VaultDisbursementService } from "./modules/vault/service.ts";
+import { DISABLED_VAULT_POLICY, VaultDisbursementService } from "./modules/vault/service.ts";
+import { VaultRouter } from "./modules/vault/router.ts";
+import { ReadOnlyVaultSubmitter } from "./modules/vault/read-only-submitter.ts";
+import { parseCapabilityPolicy, type Capability } from "tilcai-core/payments";
+import { DomainError } from "./shared/errors.ts";
+import { SqliteBusinessVaultAdmin } from "./modules/tenants/business-vaults.ts";
+import { resolveActiveVaultIdentity } from "./modules/tenants/business-vault-identity.ts";
 import type { DelegationRepository, SmartAccountRepository } from "./modules/accounts/ports.ts";
 import { EvmSmartAccountProvider } from "./modules/accounts/evm/provider.ts";
 import { StellarSmartAccountProvider } from "./modules/accounts/stellar/provider.ts";
@@ -41,7 +47,7 @@ import { RelayerStellarSubmitter } from "./modules/stellar/relayer-submitter.ts"
 import type { AccountDeployer } from "./modules/accounts/ports.ts";
 import { SqliteDelegationRepository, SqliteSmartAccountRepository } from "./modules/accounts/repository.ts";
 import { AccountService } from "./modules/accounts/service.ts";
-import type { TenantAdmin, TenantId, TenantRegistry } from "./modules/tenants/ports.ts";
+import { LEGACY_TENANT_ID, type TenantAdmin, type TenantId, type TenantRegistry } from "./modules/tenants/ports.ts";
 import { SqliteTenantRegistry } from "./modules/tenants/registry.ts";
 import { syncLegacyVaults } from "./modules/tenants/business-vaults-sync.ts";
 
@@ -62,6 +68,8 @@ export interface AppContext {
   vault: VaultDisbursementService | null;
   /** Every active network's vault service: the HTTP API and worker go through this. */
   vaults: Partial<Record<NetworkId, VaultDisbursementService>>;
+  /** INF-04: selects the vault service by the tenant's registry identity. Null unless VAULT_REGISTRY_ROUTING is on. */
+  vaultRouter: VaultRouter | null;
   /** all | api | worker: which process this is. */
   role: string;
   /** The event log behind the dashboard in tilcai-web. */
@@ -233,6 +241,53 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
   if (nets.stellar.vault && !stellarVault) log.warn("active Stellar vault is set but its relayer is not; payouts are disabled");
   if (stellarVault) vaults[nets.stellar.id] = stellarVault;
 
+  // INF-04: vault selection by the tenant's registry identity. Nothing below runs unless the flag is on.
+  let vaultRouter: VaultRouter | null = null;
+  if (env.VAULT_REGISTRY_ROUTING) {
+    const registry = new SqliteBusinessVaultAdmin(db);
+    const tenantPolicies: Record<string, Capability> = Object.fromEntries(
+      Object.entries(env.VAULT_TENANT_POLICIES_JSON ? (JSON.parse(env.VAULT_TENANT_POLICIES_JSON) as Record<string, unknown>) : {}).map(
+        ([key, policy]) => [key, parseCapabilityPolicy(policy)],
+      ),
+    );
+    const legacyPolicy = env.VAULT_POLICY_JSON ? parseCapabilityPolicy(JSON.parse(env.VAULT_POLICY_JSON)) : undefined;
+    vaultRouter = new VaultRouter({
+      repo: new SqliteVaultRepository(db),
+      resolve: (slot) => {
+        const net = nets.evm.find((n) => n.id === slot.network);
+        if (!net) throw new DomainError("INVALID_INPUT", `unknown network ${slot.network}`);
+        return resolveActiveVaultIdentity(registry, { ...slot, tenantId: slot.tenantId as TenantId }, net.usdc.decimals);
+      },
+      build: (identity, tenantId, mode) => {
+        const net = nets.evm.find((n) => n.id === identity.asset.network);
+        const relayer = net ? evmSubmitters[net.id] : null;
+        if (!net || (!relayer && mode === "full")) return undefined;
+        // Only the legacy operator inherits the global policy; every other tenant is closed until it has its own entry.
+        const policy = tenantPolicies[`${tenantId}:${net.id}`] ?? (tenantId === LEGACY_TENANT_ID ? legacyPolicy : undefined) ?? DISABLED_VAULT_POLICY;
+        return new VaultDisbursementService({
+          repo: new SqliteVaultRepository(db),
+          vault: new ViemVault(net, identity.address as Hex),
+          // Without a relayer the service only reads the chain: it cannot send and has every write operation closed.
+          submitter: relayer ?? new ReadOnlyVaultSubmitter(),
+          network: net,
+          identity,
+          tenantId,
+          policy: relayer ? policy : { ...policy, admissionEnabled: false, submissionEnabled: false, resubmissionEnabled: false },
+          transactionsEnabled: runtime.transactionsEnabled,
+          clock: systemClock,
+          log,
+          events: monitor,
+          options: { pollMs: env.WORKER_POLL_MS, minConfirmations: runtime.evmMinConfirmations },
+        });
+      },
+      // The global per-network service already reconciles the legacy vault it was configured with.
+      servedElsewhere: (identity, tenantId) =>
+        tenantId === LEGACY_TENANT_ID &&
+        Object.values(vaults).some((s) => s.identity.vaultId === identity.vaultId && s.identity.version === identity.version),
+      log,
+    });
+  }
+
   const resources = new ResourceMonitor({
     role,
     db,
@@ -332,7 +387,7 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
   if (!qrMock && qrCollect && !webhookUrl) log.warn("QR_PUBLIC_URL / ATC_WEBHOOK_URL not set: ATC payments are only seen by polling verify");
   return {
     fx: createFxService(env),
-    env, runtime, nets, db, log, relayer, crosschain, vault, vaults, role, monitor, resources, forwarder, correlate: sqliteCorrelate(db), qrMock, qrCollect, qrWebhook, tenants,
+    env, runtime, nets, db, log, relayer, crosschain, vault, vaults, vaultRouter, role, monitor, resources, forwarder, correlate: sqliteCorrelate(db), qrMock, qrCollect, qrWebhook, tenants,
     accounts,
     accountService,
     delegations: new SqliteDelegationRepository(db),
