@@ -74,6 +74,82 @@ It talks to the database directly (`DATABASE_PATH`), so run it where the file is
 `docker compose -f deploy/docker-compose.yml exec tilcai npm run tenant -- list` (not tried in a container yet).
 Add `--json` for machine output. Defaults for a new tenant: 20 accounts and 200 sponsored operations per day.
 
+## Business vault registry (INF-01)
+
+`business-vaults.ts` implements `BusinessVaultAdmin` over the additive migration 13 registry. Administrative
+registration grants no payment capability, changes no on-chain permission and performs no deployment or RPC call.
+The payment routes and workers continue using their existing configuration.
+
+```sh
+npm run tenant -- vault-add --tenant <tenantId> --environment <testnet|mainnet> --network <CAIP-2> --asset <CAIP-19> --address <vaultAddress> --evidence '{"source":"operator-ticket","reference":"INF-01"}' [--relayer <publicRelayerId>] [--json]
+npm run tenant -- vault-list --tenant <tenantId> [--json]
+npm run tenant -- vault-retire --vault <vaultId> [--json]
+```
+
+All registration flags shown without brackets are required, including the explicit environment. Known network
+environments must agree with `networks.ts`: C-Chain and Stellar pubnet are mainnet; Fuji, Monad testnet and Stellar
+testnet are testnet. Identifiers must be CAIP-2/CAIP-19 for the same network; EVM assets must identify an ERC-20.
+Address validation supports EVM, Stellar contracts and 32-byte Solana base58 addresses. Supporting an address
+format does not announce a deployed vault or payment capability on that network.
+
+Use the exported `canonicalizeVaultKey` for registration and future identity lookups. EVM asset IDs and vault
+addresses are stored in lowercase, including when supplied in the mixed-case format used by INF-00/Core.
+Other families preserve case exactly, including base58. One active vault is allowed per tenant/environment/network/
+asset, and a network/address cannot belong to another tenant even after retirement. A tenant must exist and be
+active to register; retirement is allowed while suspended. Retire the active vault before adding its replacement:
+each new registration gets the next version; an old row cannot be reactivated, rewritten or deleted. Retiring
+an already retired vault returns a clear error and makes no changes.
+
+Evidence must be a JSON object of public audit metadata. Registration adds `verified:false` by default and rejects
+`verified:true`: verification belongs to INF-05. Credentials and recognizable secrets are rejected; operators must
+only supply non-secret references. CLI output never echoes the evidence object. No real Optipagos vault address is
+seeded: its actual C-Chain registration requires a human operator with the real address and evidence.
+A network/address imported under `tenant_legacy` by the historical backfill cannot be reassigned to another
+tenant, even after retirement. An exclusive business vault (including Optipagos on C-Chain) needs a new address.
+
+`BUSINESS_VAULTS_ENABLED=false` by default. It only controls the optional `syncLegacyVaults` startup import,
+alongside the legacy key sync in `app-context.ts`. With the flag off, that import performs no registry reads or
+writes. Schema migration/backfill and explicit offline administrative commands remain available; the flag does
+not enable any payment, worker, HTTP or `/health` behavior. A sync failure is logged without raw configuration
+or error contents and startup continues; the sync transaction rolls back all its additions on failure.
+
+With the flag on, configured `VAULT_FUJI`, `VAULT_MONAD_TESTNET` and `VAULT_AVALANCHE_MAINNET` are imported under
+`tenant_legacy`, using the same EVM USDC mapping as the backfill. Evidence is
+`{"source":"env","variable":"<VARIABLE_NAME>","inferred":true,"verified":false}`. Public `RELAYER_*_ID` values
+from the parsed configuration (including its public defaults) are metadata; empty IDs become NULL. No credential
+or relayer API key is stored. Every existing network/address is skipped, including another tenant's or a retired
+row. A different ACTIVE legacy vault for the same key is reported as a conflict without replacing or retiring it.
+The result/log contains only `{added, skipped, conflicts:[{variable, network}]}`; conflicts need operator review.
+`skipped` counts configured addresses already registered and configured Stellar vaults; empty variables do not
+count. All eligible imports share one transaction, and repeated startup leaves the registry unchanged.
+
+The historical backfill infers assets only for the three EVM networks in `networks.ts`. Malformed EVM vault
+addresses, Stellar and unknown networks remain intact in `vault_disbursements` without a registry row.
+`VAULT_STELLAR` and `VAULT_STELLAR_MAINNET` are also omitted by the environment sync: INF-00 has no agreed
+CAIP-19 mapping for them, so none is invented. Earlier EVM addresses are retained as retired versions, ordered by
+last historical observation with deterministic address tie-breaking; retirement timestamps are at least that
+observation and the import time to tolerate clock skew. All inferred metadata remains unverified.
+
+The deployed database was not inspected, so the actual number of omitted historical rows is unknown. On a
+read-only restored copy, count them per network with:
+
+```sql
+SELECT network, count(*) AS omitted_disbursements, count(DISTINCT vault) AS omitted_addresses
+FROM vault_disbursements
+WHERE network NOT IN ('eip155:43113','eip155:43114','eip155:10143')
+   OR length(vault) <> 42 OR vault NOT GLOB '0x*' OR substr(vault, 3) GLOB '*[^0-9a-fA-F]*'
+GROUP BY network;
+```
+
+The migration fixtures cover two omitted non-EVM rows (Stellar and an unknown network), plus four malformed
+EVM rows in a separate case; these are test counts, not instance measurements.
+
+**Rollback.** Migration 13 is additive and the flag defaults to off. Payment code never reads this registry,
+so returning to the preceding code version requires no database change: the old version ignores the extra
+table. Removing the registry (its triggers, then the table) would be a manual operation on a restored copy,
+never part of a deployment. Production database recovery uses a backup, following the existing
+[deployment and restore documentation](../../../deploy/README.md); this change adds no production DROP step.
+
 ## Tests
 
 `test/unit/repository-sqlite.test.ts` runs `test/support/repository-contract.ts`, written only against the

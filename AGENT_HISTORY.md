@@ -5646,3 +5646,157 @@ Cerré la [issue #1 — INF-00](https://github.com/Optus-development-team/tilcai
 Listo: cambios commiteados y publicados en `origin/main` del fork Optus.
 
 Incluye las fixtures aceptadas, documentación de cierre, pruebas ajustadas e historial. Validación: **30/30 pruebas INF-00 y lint correctos**. Árbol de trabajo limpio.
+
+## 2026-12-03T00:52:41Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> has el push y el comentario de lo que ya hicimos y que es lo que falta a saul pero ya parq je termine esta issue
+
+### Salida
+
+Se subió `302caf5` al PR #13 (avance rápido `30edc32..302caf5`, sin forzar) y se publicó el comentario https://github.com/Optus-development-team/tilcai-infrastructure/pull/13#issuecomment-7363692794 para SaulChoque: lo hecho (matriz T1–T11, finalidad por red, contraste de los commits locales descartados, 372/372 con un Core 0.3.0 construido localmente), siete pendientes con responsable, cuatro decisiones que se le piden (firma de fixtures, mínimo de confirmaciones por red, si cerrar #1 como contrato firmado y mover la evidencia de instancia a una issue de seguimiento, y calendario) y la aclaración de que el comentario anterior de T1–T11 queda sustituido. La issue #1 sigue abierta y no se cambió su estado.
+
+## 2026-12-03T01:05:50Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (solo lectura de las ramas de INF-01)
+
+### Prompt
+
+> ok como ya hicimo lo de inf-00 ahora asiganale que siga haciendo a mis lo que es la issue del inf-01 en lo que estaba trabajando con los nuevos cambios de esta rama
+
+### Salida
+
+Se envió la asignación al agente `mis` (entrega pendiente de que su sesión la acepte). Comprobado con `git merge-tree`: las ramas de INF-01 solo chocan con el PR en dos archivos; el real es la migración 12, que usan a la vez el PR (`vault_payments`) e INF-01 (`business_vaults`), por lo que INF-01 debe renumerar la suya a 13. El mensaje incluye el alcance de INF-01 sin cambios, el pin a Core 0.3.0 y cómo instalar un build local, y las reglas: sin push, sin tocar la rama del PR ni el worktree principal, tests reales antes de reportar e INF-00 sigue abierta. No se tocó ninguna rama de INF-01.
+
+## 2026-12-03T01:15:09Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** tilcai-infrastructure (solo este archivo)
+
+### Prompt
+
+> raliza el siguiente comando con nombre de jhamil que es para Windows ejecuta una de esas windows ssh-keygen -t ed25519 -a 100 -C "NOMBRE@tilcai" -f "$HOME\.ssh\tilcai_NOMBRE"  Get-Content "$HOME\.ssh\tilcai_NOMBRE.pub"  linux  mkdir -p ~/.ssh chmod 700 ~/.ssh ssh-keygen -t ed25519 -a 100 -C "NOMBRE@tilcai" -f ~/.ssh/tilcai_NOMBRE  cat ~/.ssh/tilcai_NOMBRE.pub
+
+### Salida
+
+No se generó la clave: `ssh-keygen` pide la passphrase por consola y el agente no puede teclearla (se quedó esperando y se canceló). No se creó ningún archivo en `~/.ssh`. Se indicó al usuario que lo ejecute con `!` en la sesión: `! ssh-keygen -t ed25519 -a 100 -C "jhamil@tilcai" -f "$HOME\.ssh\tilcai_jhamil"` y luego `! Get-Content "$HOME\.ssh\tilcai_jhamil.pub"`. No se cambió ningún otro archivo.
+
+## 2026-12-03T01:15:23Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (solo lectura)
+
+### Prompt
+
+> ya le asignate que siga haciendo al agente mis
+
+### Salida
+
+Aclaración: la asignación a `mis` NO se entregó (caducó sin aprobarse). Comprobado: `mis` figura inactivo, las ramas de INF-01 no cambiaron (ninguna contiene `302caf5`, ambas con migración 12 propia) y apareció una sesión nueva `tilcai-infrastructure-c9` ocupada desde hace un minuto, cuyo origen no se conoce. No se reenvió nada ni se tocó ninguna rama; pendiente de que el usuario indique cómo entregar la asignación.
+
+## 2026-12-03T03:44:39Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (solo lectura de GitHub)
+
+### Prompt
+
+> ya esta aprobada lo que es la isue?
+
+### Salida
+
+No: la issue #1 sigue abierta. El PR #13 está fusionado (SaulChoque, 2026-12-03T03:22Z, merge `e6facdb`, sin review formal registrada) e incluye `302caf5`. Saúl comentó en la issue: aclaró que INF-00 no exige mainnet desplegado ni SDK/Optipagos terminados, fijó la comisión TilcAI en 0 bps, mantuvo calendario y asignaciones, y el CI del fork pasó en verde (47011301231, 372/372); después leyó la instancia testnet en solo lectura (imagen 48b6f07, migraciones 1–10, 14 desembolsos todos CONFIRMED, finalidad observada ≈ 11,4 s con 1 confirmación, sin ledger mainnet). Según él, lo único que falta para cerrar INF-00 es la aprobación explícita de los fixtures. Esa lectura es de Saúl y no la verifiqué. En `main` los documentos aún dicen NO VERIFICADO y `instanceInspected: false`: falta registrar esa evidencia. Pendiente de decisión del usuario.
+
+## 2026-12-03T04:29:10Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ok como me aceptaron lo que es inf-00 ya pasamos a lo que es la siguinte issue https://github.com/Optus-development-team/tilcai-infrastructure/issues/2#issue-6736222255 como ya lo estaba realizanod lo que es mis ya lo que estaba adaptando lo que es un su worktree ya para que seremos lo que es esta issue
+
+### Salida
+
+INF-00 (#1) está cerrada como completada (Saúl aceptó las seis fixtures; `main` en 69c4d8d). Se creó la rama local `feat/inf-01-registro-vaults` desde `origin/main` y se trasladaron los seis commits de implementación de INF-01 que ya existían en las ramas de `mis` (sin tocar sus worktrees ni ramas). Único conflicto: `src/db/migrations.ts` (la migración 12 ya es `vault_payments` de Saúl) → la de INF-01 pasó a ser la 13; se renombró `migration-12.test.ts` a `migration-13.test.ts` y se ajustó la base anterior a 12. Una prueba leía el activo de mainnet de `flows.json`, cuya estructura cambió al aceptarse INF-00: ahora lo lee de `capabilities.json`. Verificación: typecheck y lint limpios, 411/411 pruebas (con Core 0.3.0 construido localmente, no el publicado). Sin push; pendiente de autorización del usuario.
+
+## 2026-12-03T04:38:26Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> subilo el pr para lo que es esa issue y un comenctario de lo que pides para saul y que ya este para revision
+
+### Salida
+
+Se subió la rama `feat/inf-01-registro-vaults` y se abrió el PR #14 hacia `main` (revisor SaulChoque, asignado JHAMILCALI, mergeable). Comentario #issuecomment-7367870722 a Saúl: dirección real del vault de Optipagos en C-Chain, confirmar migración 13, `policy.json` (`migrationsLatest: 12`), conexión con el servicio de vault, y qué revisar. Aclarado que la verificación usó un Core 0.3.0 local y que la issue #2 no se cierra con este PR. Aún no hay checks de CI reportados. Entrada de historial sin commit (regla 9).
+
+## 2026-12-03T05:00:02Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults (Infrastructure); feat/core-01-vault-contracts (Core, solo local)
+- **Repositorios:** TilcAI/tilcai-core (commit local f7b5d72, sin push); Optus-development-team/tilcai-infrastructure (solo este historial)
+
+### Prompt
+
+> ok mira se hicieron alguno cambio de lo que es la issue que es la siguinte https://github.com/TilcAI/tilcai-core/issues/9#issue-6736221808 y el comentario que nos dio lo que es saul es esto https://github.com/TilcAI/tilcai-core/issues/9#issuecomment-7368162786 reliza los cambio respectivo ya para que cocluyamo lo que es la issue
+
+### Salida
+
+Revisada la issue CORE-01 (#9) y la respuesta de Saúl sobre el cambio incompatible de 0.3.0. En el clon de Core se preparó un commit local (f7b5d72, sin push): README y mvp-avalanche-contracts.md sincronizados con 0.3.0/payments-v2, registro del cambio incompatible y de la publicación (run 46979861449, commit 683dfbd, integridad del lockfile de Infrastructure) y tabla de pins de consumidores. typecheck limpio; 56/57 pruebas (la que falla es el symlink EPERM de Windows). Pendiente de decisión del usuario: aceptar formalmente el cambio incompatible (opción 1 o 2 de Saúl), autorizar el push a la rama de la PR #10, y los pins de consumidores (PR #76 con conflictos, SDK #2 en 0.2.0). El AGENT_HISTORY.md de Core ya tenía cambios sin commit previos (incluye reescrituras), no se tocó.
+
+## 2026-12-03T05:03:28Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults (Infrastructure); feat/core-01-vault-contracts (Core)
+- **Repositorios:** TilcAI/tilcai-core (push 18f6e6d a la PR #10); Optus-development-team/tilcai-infrastructure (solo este historial)
+
+### Prompt
+
+> opción 1, sube el commit a la PR #10
+
+### Salida
+
+Se registró en docs/GITHUB_PACKAGES.md la aceptación del cambio incompatible de Core 0.3.0 (opción 1: base sin consumidores de producción; el criterio de cambios aditivos no aplica a 0.3.0 y vuelve a aplicar desde la primera integración de producción), se enmendó el commit y se subió a la rama de la PR #10 como 18f6e6d (avance rápido sobre 683dfbd). El comentario con la decisión en la issue CORE-01 (#9) NO se publicó: el sistema de permisos lo bloqueó por no haber sido pedido; queda pendiente de que el usuario lo autorice. No se abrieron PRs de pin ni se aprobó la PR #10.
+
+## 2026-12-03T05:06:54Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> subi los cambios y los comentrioe en la issue para saul para inf01 lo que ya tenemos
+
+### Salida
+
+Se subió bca97eb a la rama del PR #14 (solo historial) y se publicó el comentario de estado en la issue #2: [#issuecomment-7368387852](https://github.com/Optus-development-team/tilcai-infrastructure/issues/2#issuecomment-7368387852), con la tabla de criterios hechos, lo no hecho (dirección del vault de Optipagos en C-Chain, CI sin lanzar, conexión con el servicio de vault, ensayo sobre copia de la instancia, policy.json) y las cuatro decisiones para Saúl. No se lanzó el CI por workflow_dispatch, no se cambió el tablero ni se cerró la issue. El comentario pendiente en CORE-01 (#9) no se publicó. Entrada sin commit.
+
+## 2026-12-03T05:23:15Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> [adjunto: comentario de SaulChoque a @JHAMILCALI sobre INF-01 (#2): la issue se reescribió; no hace falta la dirección del vault de Optipagos (lo crea INF-05); migración 13 confirmada; `policy.json`/`migrationsLatest` queda del lado de JHAMILCALI como parte del cierre de INF-01; la conexión con el runtime queda fuera (INF-04/INF-05); puede seguir con el PR #14 sin esperar nada más]
+
+### Salida
+
+Leída la issue #2 reescrita. Su checklist pide actualizar `migrationsLatest` al esquema entregado: `test/fixtures/inf-00/policy.json` pasó de 12 a 13 (coincide con la última migración del código). Pruebas INF-00 30/30 y lint limpios. Commit local, sin push. Pendiente según la issue: CI con Core publicado (solo corre por workflow_dispatch) y revisión cruzada del PR #14. Quedan sin aplicar a mi comentario anterior de la issue #2 los puntos que Saúl dejó fuera de alcance (dirección del vault, conexión al runtime).
