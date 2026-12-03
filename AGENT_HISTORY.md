@@ -5573,3 +5573,76 @@ El [CI completo pasó](https://github.com/Optus-development-team/tilcai-infrastr
 - Preparación y conciliación del ledger anterior antes del despliegue.
 
 Conecté el nuevo secreto al workflow y actualicé la documentación del PR y [Notion técnico](https://www.notion.so/4292dc79a42581f6b3c0c6ffd796bcf7). También quedó registrado: **comisión TilcAI de 0 bps para Optipagos y calendario vigente**.
+
+
+## 2026-12-03T03:31:24Z · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d
+- **Rama:** main
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> /run/media/nobarasaul/NV3aca/proyectos/optus/optipagos/tilcai-infrastructure/test/fixtures/inf-00
+> para que sirven estas fixtures? que relacion tienen con el [https://github.com/Optus-development-team/tilcai-infrastructure/issues/1](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1)
+
+### Salida
+
+Estas fixtures son **ejemplos de datos y resultados esperados que fijan el contrato del MVP**: qué recibe la API, qué devuelve y cómo debe comportarse ante errores. Las pruebas las leen para detectar cambios incompatibles con Core 0.3.0. No cargan datos en producción ni mueven fondos.
+
+| Archivo | Para qué sirve |
+|---|---|
+| [capabilities.json](/run/media/nobarasaul/NV3aca/proyectos/optus/optipagos/tilcai-infrastructure/test/fixtures/inf-00/capabilities.json) | Declara por red y activo qué capacidades existen, están configuradas o verificadas, y sus permisos. |
+| [policy.json](/run/media/nobarasaul/NV3aca/proyectos/optus/optipagos/tilcai-infrastructure/test/fixtures/inf-00/policy.json) | Propone flags, roles, límites y ejemplos de cálculo de comisiones. |
+| [flows.json](/run/media/nobarasaul/NV3aca/proyectos/optus/optipagos/tilcai-infrastructure/test/fixtures/inf-00/flows.json) | Ejemplifica la petición de desembolso, su admisión, la repetición idempotente y las respuestas del relayer. |
+| [disbursements.json](/run/media/nobarasaul/NV3aca/proyectos/optus/optipagos/tilcai-infrastructure/test/fixtures/inf-00/disbursements.json) | Muestra desembolsos completos: obligación, intentos, reserva de fondos y evidencia de liquidación. |
+| [uncertainty.json](/run/media/nobarasaul/NV3aca/proyectos/optus/optipagos/tilcai-infrastructure/test/fixtures/inf-00/uncertainty.json) | Define transiciones permitidas y prohibidas, especialmente cuando se desconoce si el pago se ejecutó. |
+| [transitions.json](/run/media/nobarasaul/NV3aca/proyectos/optus/optipagos/tilcai-infrastructure/test/fixtures/inf-00/transitions.json) | Conserva los escenarios T1–T11 revisados en el PR #13: aceptación, timeout, confirmación, rechazo y reversión. |
+
+Por ejemplo: **si el relayer pierde la respuesta, el pago sigue `PENDING`, el intento queda `UNKNOWN` y los fondos siguen reservados**. No se permite reenviar solo porque pasó tiempo: podría duplicarse el pago. Estas fixtures y sus pruebas fijan esa regla.
+
+Las consumen tres archivos de pruebas: `inf-00-contract.test.ts`, `inf-00-vault-behavior.test.ts` e `inf-00-t-matrix.test.ts`. Comprueban parsers de Core, respuestas de la API y comportamiento del servicio real con simulaciones de cadena y relayer.
+
+**La relación con el [issue #1 — INF-00](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1) es directa:** son parte de su entrega de contrato compartido. El issue pide acordar ejemplos de vault, onramp y transfer con red/activo explícitos, tenant autenticado, permisos y tratamiento de incertidumbre, para coordinar Infrastructure, SDK y Optipagos.
+
+Hay tres matices al revisarlas:
+
+- **Siguen `PROPOSED`.** “Firmarlas” aquí significa aprobar el contrato entre los responsables. Que pasen las pruebas no equivale a esa aprobación.
+- **El detalle actual se concentra en vault.** Onramp —BOB→USDC— y transfer —A→B en C-Chain— aparecen como capacidades no implementadas en Infrastructure; estos JSON no acreditan esos dos flujos completos.
+- **Los valores de comisión son vectores de prueba.** Por ejemplo, `feeBps: 100` en `policy.json` no configura una tarifa real. La decisión registrada para la comisión de servicio TilcAI a Optipagos es **0 bps**. [Aclaración del issue](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1#issuecomment-7364560031).
+
+Según el [último comentario del issue](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1#issuecomment-7365080323), ya se aportó evidencia de la instancia testnet y queda pendiente la aprobación explícita de las fixtures. **Los archivos locales aún no reflejan esa inspección:** conservan `instanceInspected: false`, y una prueba incluso exige ese valor. Esa diferencia debe reconciliarse al preparar el paquete final de revisión.
+
+## 2026-12-03T03:50:48Z · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d
+- **Rama:** main
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ya acepte las fixtures, continua con el cierre de la issue
+
+### Salida
+
+Cerré la [issue #1 — INF-00](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1) como completada y publiqué el [comentario de cierre](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1#issuecomment-7367035188) con tu aprobación y la evidencia.
+
+- Fixtures, documentación y pruebas sincronizadas: **30/30 pruebas correctas**, lint limpio.
+- Los ajustes locales quedan **sin commit ni push**.
+- Las verificaciones de mainnet continúan en INF-05, INF-09 e INF-10.
+
+## 2026-12-03T03:54:29Z · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d
+- **Rama:** main
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> genial, commitea cambios y actualiza main
+
+### Salida
+
+Listo: cambios commiteados y publicados en `origin/main` del fork Optus.
+
+Incluye las fixtures aceptadas, documentación de cierre, pruebas ajustadas e historial. Validación: **30/30 pruebas INF-00 y lint correctos**. Árbol de trabajo limpio.

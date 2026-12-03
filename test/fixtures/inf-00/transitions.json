@@ -1,6 +1,12 @@
 {
   "schema": "tilcai-inf00-transitions-v1",
-  "status": "PROPOSED",
+  "status": "ACCEPTED",
+  "approval": {
+    "by": "SaulChoque",
+    "at": "2026-12-03T03:50:48Z",
+    "source": "Aprobación explícita en esta sesión: ya acepte las fixtures, continua con el cierre de la issue",
+    "scope": "Contrato Core 0.3.0; no acredita despliegue ni habilita capacidades."
+  },
   "note": "Matriz T1-T11 de la revisión de JHAMILCALI (PR #13), conservada como regresión del modelo de Core 0.3.0. Cada fila la conduce test/unit/inf-00-t-matrix.test.ts con el servicio real de vault y dobles de cadena/relayer; no se mueven fondos. `legacy` describe la transición del vault anterior (estado y uncertain); `expect` lo que el servicio actual debe observar. T7 se divide según pidió la revisión de SaulChoque: rechazo inicial explícito, fallo genérico del relayer y reversión probada.",
   "rows": [
     {

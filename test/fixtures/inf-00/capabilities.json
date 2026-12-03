@@ -1,15 +1,22 @@
 {
   "schema": "tilcai-inf00-capabilities-v2",
-  "status": "PROPOSED",
+  "status": "ACCEPTED",
+  "approval": {
+    "by": "SaulChoque",
+    "at": "2026-12-03T03:50:48Z",
+    "source": "Aprobación explícita en esta sesión: ya acepte las fixtures, continua con el cierre de la issue",
+    "scope": "Contrato Core 0.3.0; no acredita despliegue ni habilita capacidades."
+  },
   "basis": {
     "repoCommit": "e9c751c + actualización Core 0.3.0",
-    "instanceInspected": false,
+    "instanceInspected": true,
+    "instanceInspectionEvidence": "https://github.com/Optus-development-team/tilcai-infrastructure/issues/1#issuecomment-7365080323",
     "levels": {
       "implemented": "existe código en este repositorio que sirve la capacidad",
-      "configured": "valor por defecto de .env.example o de MAINNET_DEPLOYMENT.md; la instancia desplegada NO se ha leído",
+      "configured": "política sintética del candidato Core 0.3.0, deshabilitada; la inspección de la instancia legacy se registra aparte y no verifica este candidato",
       "verified": "hay evidencia fechada en docs/ o deploy/; booleano como en Core (false = sin evidencia, también cuando nadie lo ha comprobado)"
     },
-    "coreVocabulary": "Core 0.3.0: activo discriminado EVM/Stellar; obligación e intentos separados. Evidencia anterior es histórica, no verifica esta revisión."
+    "coreVocabulary": "Core 0.3.0: activo discriminado EVM/Stellar; obligación e intentos separados. La inspección testnet corresponde al runtime legacy 48b6f07, no verifica esta revisión."
   },
   "capabilities": [
     "vault:read",

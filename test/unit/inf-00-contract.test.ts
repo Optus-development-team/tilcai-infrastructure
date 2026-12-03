@@ -30,9 +30,10 @@ test("INF-00: Core 0.3 is the single contract; fixtures encode the actual indepe
       ]!.includes(e.to),
     );
 });
-test("INF-00: synthetic capabilities distinguish implementation from unverified instance configuration", () => {
+test("INF-00: synthetic candidate capabilities remain disabled after legacy testnet inspection", () => {
   const f = read("capabilities");
-  assert.equal(f.basis.instanceInspected, false);
+  assert.equal(f.basis.instanceInspected, true);
+  assert.match(f.basis.instanceInspectionEvidence, /issuecomment-7365080323$/);
   for (const n of f.networks) {
     parsePaymentAsset(n.asset);
     for (const [name, c] of Object.entries(n.capabilities) as [string, any][]) {
@@ -56,7 +57,8 @@ test("INF-00: only canonical v2 request and integer commission vectors", () => {
   assert.equal(policy.productionFeeApproved, false);
   for (const name of ["flows", "policy", "capabilities", "uncertainty"]) {
     const f = read(name);
-    assert.equal(f.status, "PROPOSED");
+    assert.equal(f.status, "ACCEPTED");
+    assert.equal(f.approval.by, "SaulChoque");
     assert.match(f.schema, /-v2$/);
   }
 });
@@ -64,7 +66,7 @@ test("INF-00: only canonical v2 request and integer commission vectors", () => {
 test("INF-00: complete obligation/reservation fixtures parse with published Core", async () => {
   const { parseVaultDisbursement, applyVaultEvent } = await import("tilcai-core/vault");
   const f = read("disbursements");
-  assert.equal(f.status, "PROPOSED");
+  assert.equal(f.status, "ACCEPTED");
   for (const snapshot of Object.values(f.valid)) parseVaultDisbursement(snapshot);
   const { pending, unknown, retry, failed, released, settled } = f.valid;
   assert.equal(retry.id, pending.id);

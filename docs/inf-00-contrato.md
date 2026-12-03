@@ -4,7 +4,9 @@ Revisión del 2 de diciembre de 2026 sobre la rama de [PR #13](https://github.co
 Esta revisión implementa el reemplazo del contrato de pagos y supera la anterior opción C
 (documentar los huecos sin cambiar el runtime). Se conserva el trabajo de Jhamil en el
 historial Git y el [inventario de instancia y planificación](inf-00-inventario.md).
-Los fixtures siguen **PROPOSED**; no acreditan producción ni una tarifa aprobada.
+Fixtures **ACCEPTED** por @SaulChoque el 2 de diciembre de 2026 (America/La_Paz),
+por aprobación explícita en la sesión registrada en AGENT_HISTORY.md. Se acepta el contrato
+Core 0.3.0; las capacidades del candidato permanecen deshabilitadas y no se acredita producción.
 
 ## 1. Fuente del contrato
 
@@ -170,11 +172,12 @@ configurado de la red; por debajo no se liquida y una reversión tampoco cierra 
 | Redes EVM del vault | confirmaciones ≥ N | `EVM_MIN_CONFIRMATIONS` y `EVM_MIN_CONFIRMATIONS_MAINNET`; por defecto **1** (también en `.env.example`) |
 | Stellar | un ledger cerrado | fijo en `app-context.ts`: 1 |
 
-Es un conteo de confirmaciones, **no** la etiqueta `finalized` del RPC, y 1 confirmación no se ha
-acordado como política de finalidad de ninguna red. Los valores por defecto y el comportamiento por
-debajo del mínimo están fijados por pruebas; **el valor efectivo de cada instancia no se leyó**
-(`verifiedOnInstance: false`). Antes de habilitar operación: acordar el mínimo por red con quien
-opera la instancia, comprobar las variables del despliegue y que el RPC cumple esa política.
+Es un conteo de confirmaciones, no la etiqueta RPC de finalidad. La
+[inspección de testnet](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1#issuecomment-7365080323)
+registró el mínimo EVM de 1 y el comportamiento histórico con evento concordante; Stellar usa
+un ledger cerrado. El contrato y sus casos de prueba quedan aceptados. Antes de activar mainnet
+se debe confirmar el mínimo efectivo y comprobar su RPC en INF-05/INF-10; la inspección del
+runtime legacy no verifica el candidato Core 0.3.0.
 
 ## 6. Política y permisos
 
@@ -199,7 +202,8 @@ los contratos desplegados ni usa claves para realizar transacciones.
 
 Se usa `computeFee` de Core: `ceil(gross × feeBps / 10000)` con bigint y cantidades atómicas.
 No se usan floats. Los vectores incluyen fracciones mínimas, cero comisión e importes sobre
-el límite seguro de Number. El valor de tarifa de producción sigue pendiente de producto.
+el límite seguro de Number. La comisión de servicio TilcAI para Optipagos es 0 bps (decisión registrada abajo).
+Los vectores con tasas positivas siguen siendo ejemplos del algoritmo; no son configuración productiva.
 
 Core aporta contratos de cotización/orden/colección/refund y transferencia; este PR no inventa
 un coordinador bancario ni implementa un riel P2P. QR, FX y vault siguen siendo módulos que no
@@ -231,18 +235,37 @@ esta matriz usaron un Core 0.3.0 **construido localmente desde `683dfbd`** (el r
 - Se mantienen calendario y asignaciones hasta indicación expresa del usuario:
   objetivo jueves **3 de diciembre**, ventana **16:00–18:00 America/La_Paz**.
   Los bloqueos se informan y no habilitan una reprogramación automática.
-- Estas decisiones no firman fixtures ni acreditan configuración de instancia,
-  finalidad observada en RPC real o implementación del coordinador onramp.
+- La aprobación posterior de las seis fixtures queda registrada en su campo approval.
+  No habilita mainnet ni acredita implementación del coordinador onramp.
 
-## 9. Lo pendiente para cerrar INF-00
+## 9. Cierre de INF-00
 
-- Inspección real de instancia, base, imagen, pendientes y línea base de latencia/colas.
-- Revisión conjunta de fixtures y consumidores SDK/Optipagos contra Core 0.3.0.
-- Aplicar y verificar en los consumidores la comisión de servicio TilcAI de 0 bps para Optipagos; mantener calendario y reparto vigentes. Una comisión comercial de Optipagos requeriría decisión independiente.
-- Provisión operativa del registro/política y conciliación/archivo del ledger anterior antes del despliegue.
-- Acordar y verificar la política de finalidad por red (sección 5.2) con la configuración real de la instancia.
-- CI de Infrastructure **resuelto**: [47011301231](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/47011301231) sobre `cf80f5b` pasó con el paquete publicado: 372 unitarias, 5 Python, 5 evidencia Soroban, lint/tipos y build/arranque Docker. La ejecución anterior 46983470059 queda como antecedente del 403; no acredita producción. [Detalle de autenticación y evidencia](core-0.3.0.md#resultado-de-la-nueva-ejecución).
-- Rampa con evidencia bancaria autenticada, devolución verificada y P2P siguen siendo trabajo aparte.
+@SaulChoque aprobó explícitamente las seis fixtures y pidió cerrar la issue el
+2 de diciembre de 2026 (America/La_Paz). El [PR #13](https://github.com/Optus-development-team/tilcai-infrastructure/pull/13)
+está fusionado. El paquete aceptado incluye estados, intentos, reservas, incertidumbre,
+activos/redes, idempotencia, permisos de operador y capacidades deshabilitadas del candidato.
+No añade permisos por tenant ni anuncia onramp/transfer implementados.
 
-Estas tareas no se consideran resueltas por tener pruebas offline correctas. Se mantiene
-INF-00 abierta hasta contar con la evidencia y los acuerdos pendientes.
+- Inventario y línea base testnet: [evidencia de instancia](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1#issuecomment-7365080323),
+  incorporada al inventario. Runtime 48b6f07, esquema 1–10; 14 desembolsos legacy confirmados,
+  ninguno incierto y ningún pago crosschain pendiente.
+- CI previo del paquete publicado: [47011301231](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/47011301231),
+  cf80f5b: 372 unitarias, 5 Python, 5 evidencia Soroban, lint/tipos y build/arranque Docker.
+  Esta evidencia precede al cambio de metadatos de aceptación.
+- Se conserva la comisión TilcAI de 0 bps para Optipagos y el calendario/asignaciones vigentes.
+  Las 36 h-persona y 27 h secuenciales iniciales siguen siendo estimaciones orientativas;
+  no se presentan como tiempos medidos ni se reprograma el hito.
+
+### Seguimiento antes de mainnet
+
+- [INF-05 #6](https://github.com/Optus-development-team/tilcai-infrastructure/issues/6):
+  vault/red/activo, operador/firmante, liquidez y recursos.
+- [INF-09 #11](https://github.com/Optus-development-team/tilcai-infrastructure/issues/11):
+  ensayo de migración, recuperación y carga sin fondos mainnet; conservar el ledger anterior.
+- [INF-10 #12](https://github.com/Optus-development-team/tilcai-infrastructure/issues/12):
+  backup/conciliación/archivo en el rollout, configuración y RPC efectivos, finalidad y activación.
+- SDK/Optipagos deben consumir el contrato aceptado y aplicar los 0 bps; rampa bancaria,
+  devolución verificada y P2P conservan sus entregas de implementación propias.
+
+Estos seguimientos no exigen mantener abierto el contrato inicial de INF-00, según la
+[aclaración de alcance](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1#issuecomment-7364560031).

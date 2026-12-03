@@ -1,6 +1,12 @@
 {
   "schema": "tilcai-inf00-disbursements-v2",
-  "status": "PROPOSED",
+  "status": "ACCEPTED",
+  "approval": {
+    "by": "SaulChoque",
+    "at": "2026-12-03T03:50:48Z",
+    "source": "Aprobación explícita en esta sesión: ya acepte las fixtures, continua con el cierre de la issue",
+    "scope": "Contrato Core 0.3.0; no acredita despliegue ni habilita capacidades."
+  },
   "note": "Synthetic Core snapshots; no instance or bank verification.",
   "valid": {
     "pending": {

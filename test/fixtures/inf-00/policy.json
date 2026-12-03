@@ -1,6 +1,12 @@
 {
   "schema": "tilcai-inf00-policy-v2",
-  "status": "PROPOSED",
+  "status": "ACCEPTED",
+  "approval": {
+    "by": "SaulChoque",
+    "at": "2026-12-03T03:50:48Z",
+    "source": "Aprobación explícita en esta sesión: ya acepte las fixtures, continua con el cierre de la issue",
+    "scope": "Contrato Core 0.3.0; no acredita despliegue ni habilita capacidades."
+  },
   "coreVersion": "0.3.0",
   "policy": {
     "implemented": true,
@@ -46,7 +52,8 @@
   "productionFeeApproved": false,
   "migrationsLatest": 12,
   "roles": "Vault operator-only. Tenant ID comes from authentication. No tenant vault grants or sponsored quotas implemented.",
-  "instanceInspected": false,
+  "instanceInspected": true,
+  "instanceInspectionEvidence": "https://github.com/Optus-development-team/tilcai-infrastructure/issues/1#issuecomment-7365080323",
   "limits": {
     "batch": 20,
     "snapshotMs": 30000,
