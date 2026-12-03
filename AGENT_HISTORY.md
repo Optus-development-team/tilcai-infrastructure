@@ -5730,3 +5730,45 @@ No: la issue #1 sigue abierta. El PR #13 está fusionado (SaulChoque, 2026-12-03
 ### Salida
 
 INF-00 (#1) está cerrada como completada (Saúl aceptó las seis fixtures; `main` en 69c4d8d). Se creó la rama local `feat/inf-01-registro-vaults` desde `origin/main` y se trasladaron los seis commits de implementación de INF-01 que ya existían en las ramas de `mis` (sin tocar sus worktrees ni ramas). Único conflicto: `src/db/migrations.ts` (la migración 12 ya es `vault_payments` de Saúl) → la de INF-01 pasó a ser la 13; se renombró `migration-12.test.ts` a `migration-13.test.ts` y se ajustó la base anterior a 12. Una prueba leía el activo de mainnet de `flows.json`, cuya estructura cambió al aceptarse INF-00: ahora lo lee de `capabilities.json`. Verificación: typecheck y lint limpios, 411/411 pruebas (con Core 0.3.0 construido localmente, no el publicado). Sin push; pendiente de autorización del usuario.
+
+## 2026-12-03T04:38:26Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> subilo el pr para lo que es esa issue y un comenctario de lo que pides para saul y que ya este para revision
+
+### Salida
+
+Se subió la rama `feat/inf-01-registro-vaults` y se abrió el PR #14 hacia `main` (revisor SaulChoque, asignado JHAMILCALI, mergeable). Comentario #issuecomment-7367870722 a Saúl: dirección real del vault de Optipagos en C-Chain, confirmar migración 13, `policy.json` (`migrationsLatest: 12`), conexión con el servicio de vault, y qué revisar. Aclarado que la verificación usó un Core 0.3.0 local y que la issue #2 no se cierra con este PR. Aún no hay checks de CI reportados. Entrada de historial sin commit (regla 9).
+
+## 2026-12-03T05:00:02Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults (Infrastructure); feat/core-01-vault-contracts (Core, solo local)
+- **Repositorios:** TilcAI/tilcai-core (commit local f7b5d72, sin push); Optus-development-team/tilcai-infrastructure (solo este historial)
+
+### Prompt
+
+> ok mira se hicieron alguno cambio de lo que es la issue que es la siguinte https://github.com/TilcAI/tilcai-core/issues/9#issue-6736221808 y el comentario que nos dio lo que es saul es esto https://github.com/TilcAI/tilcai-core/issues/9#issuecomment-7368162786 reliza los cambio respectivo ya para que cocluyamo lo que es la issue
+
+### Salida
+
+Revisada la issue CORE-01 (#9) y la respuesta de Saúl sobre el cambio incompatible de 0.3.0. En el clon de Core se preparó un commit local (f7b5d72, sin push): README y mvp-avalanche-contracts.md sincronizados con 0.3.0/payments-v2, registro del cambio incompatible y de la publicación (run 46979861449, commit 683dfbd, integridad del lockfile de Infrastructure) y tabla de pins de consumidores. typecheck limpio; 56/57 pruebas (la que falla es el symlink EPERM de Windows). Pendiente de decisión del usuario: aceptar formalmente el cambio incompatible (opción 1 o 2 de Saúl), autorizar el push a la rama de la PR #10, y los pins de consumidores (PR #76 con conflictos, SDK #2 en 0.2.0). El AGENT_HISTORY.md de Core ya tenía cambios sin commit previos (incluye reescrituras), no se tocó.
+
+## 2026-12-03T05:03:28Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-01-registro-vaults (Infrastructure); feat/core-01-vault-contracts (Core)
+- **Repositorios:** TilcAI/tilcai-core (push 18f6e6d a la PR #10); Optus-development-team/tilcai-infrastructure (solo este historial)
+
+### Prompt
+
+> opción 1, sube el commit a la PR #10
+
+### Salida
+
+Se registró en docs/GITHUB_PACKAGES.md la aceptación del cambio incompatible de Core 0.3.0 (opción 1: base sin consumidores de producción; el criterio de cambios aditivos no aplica a 0.3.0 y vuelve a aplicar desde la primera integración de producción), se enmendó el commit y se subió a la rama de la PR #10 como 18f6e6d (avance rápido sobre 683dfbd). El comentario con la decisión en la issue CORE-01 (#9) NO se publicó: el sistema de permisos lo bloqueó por no haber sido pedido; queda pendiente de que el usuario lo autorice. No se abrieron PRs de pin ni se aprobó la PR #10.
