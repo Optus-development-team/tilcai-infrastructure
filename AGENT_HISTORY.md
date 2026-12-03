@@ -6747,3 +6747,17 @@ Reencuadré el ítem pendiente: la base correcta para el alta es `saul-tilcai-lo
 ### Salida
 
 Confirmé los cambios pendientes en el árbol de trabajo (el párrafo del límite por usuario en `deploy/OPTIPAGOS_VAULT.md` y el historial de prompts de Codex de esta misma rama, ambos sin commitear) y los guardé en un commit sobre `feat/inf-05-optipagos-vault`, añadiendo también las entradas de historial de los prompts de esta sesión. A continuación cambié a la rama de INF-03 y revisé el PR #16 (detalle en la entrada siguiente).
+
+## 2026-12-03T20:26:12Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> ok como ya seramos esa trabajaemos en la issue de inf-04 que ya estaba haciendo cambiate de rama y ve que le falta o si ya esta para seguir continuando
+
+### Salida
+
+Rama de INF-04 actualizada con `main` (INF-03 y INF-05 ya fusionados). Revisión frente a los criterios de #5: faltaban pruebas de backoff, cuota por vault y readiness con la bandera encendida, y el router no aislaba el fallo de un vault. Añadido el aislamiento por vault en `VaultRouter.processDue` y 2 pruebas nuevas (10 en `test/unit/inf-04-routing.test.ts`); 437/437, lint y typecheck limpios. Límites: `/v1/vault` sigue solo para el operador (INF-02), Stellar en el servicio global, política por tenant y red (no por vault individual), sin despliegue (INF-09/INF-10).

@@ -88,7 +88,12 @@ export class VaultRouter {
         }
         continue;
       }
-      n += await service.processDue(limit);
+      // One vault failing (RPC down, bad adapter) must not stop the vaults after it: each one has its own quota and backoff.
+      try {
+        n += await service.processDue(limit);
+      } catch {
+        this.d.log.error("vault reconciliation pass failed", { vaultId: vault.vaultId, version: vault.version });
+      }
     }
     return n;
   }

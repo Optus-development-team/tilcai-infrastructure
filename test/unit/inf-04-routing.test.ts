@@ -250,3 +250,51 @@ test("API → router → persistencia → worker con el runtime real (bandera en
   const done = await app.inject({ method: "GET", url: `/v1/vault/disbursements/${disbursement.id}`, headers });
   assert.equal(done.json().disbursement.status, "SETTLED");
 });
+
+test("un vault con la cadena caída no frena a los demás; reintenta tras su backoff y cada vault tiene su propia cuota", async (t) => {
+  const w = await world(t);
+  await w.register(w.t1, 0xa1);
+  await w.register(w.t2, 0xb2);
+  // Tenant uno acumula más trabajo que la cuota; tenant dos solo uno.
+  const many = [];
+  for (let i = 0; i < 3; i++) many.push(await w.admit(w.t1, `key-quota-${i}`, `purchase:q${i}`));
+  const lone = await w.admit(w.t2, "key-lone", "purchase:lone");
+  const failing = w.chain(ADDRESS(0xa1)).vault;
+  const real = failing.paidAmount.bind(failing);
+  let calls = 0;
+  failing.paidAmount = async () => { calls++; throw new Error("rpc down"); };
+  await w.cycle();
+  assert.equal(w.router.mustGet(lone.id, w.t2).attempts.length, 1, "el vault sano avanza aunque el otro falle");
+  assert.equal(w.chain(ADDRESS(0xa1)).submitter.submits.length, 0, "el vault caído no envía a ciegas");
+  const first = calls;
+  assert.ok(first >= 1);
+  // Dentro de su backoff (pollMs) no se reintenta; pasado, sí.
+  w.clock.advance(100);
+  await w.router.processDue();
+  assert.equal(calls, first, "aún dentro del backoff");
+  failing.paidAmount = real;
+  await w.cycle();
+  await w.cycle();
+  for (const d of many) assert.equal(w.router.mustGet(d.id, w.t1).status, "SETTLED", "se recupera sin intervención");
+});
+
+test("la bandera encendida no cambia la composición ni la disponibilidad: mismos servicios globales y mismo /ready", async (t) => {
+  const mk = (flag: boolean) => {
+    const ctx = createAppContext("api", loadEnv({ DATABASE_PATH: ":memory:", LOG_LEVEL: "fatal", TILCAI_API_KEYS: "clave-de-servicio-de-prueba", ...(flag ? { VAULT_REGISTRY_ROUTING: "true" } : {}) }));
+    const app = buildServer(ctx);
+    t.after(async () => { await app.close(); ctx.resources.stop(); ctx.db.close(); });
+    return { ctx, app };
+  };
+  const off = mk(false);
+  const on = mk(true);
+  assert.equal(off.ctx.vaultRouter, null);
+  assert.ok(on.ctx.vaultRouter);
+  assert.deepEqual(Object.keys(on.ctx.vaults).sort(), Object.keys(off.ctx.vaults).sort(), "los servicios globales EVM/Stellar no cambian");
+  assert.equal(Boolean(on.ctx.vault), Boolean(off.ctx.vault));
+  const strip = (b: { checks?: unknown }) => JSON.stringify(b.checks ?? b);
+  const a = await off.app.inject({ method: "GET", url: "/ready" });
+  const b = await on.app.inject({ method: "GET", url: "/ready" });
+  assert.equal(b.statusCode, a.statusCode);
+  assert.equal(strip(b.json()), strip(a.json()));
+  assert.equal((await on.app.inject({ method: "GET", url: "/health" })).statusCode, (await off.app.inject({ method: "GET", url: "/health" })).statusCode);
+});
