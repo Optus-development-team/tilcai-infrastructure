@@ -5965,3 +5965,19 @@ Revisé y aprobé el [PR #14](https://github.com/Optus-development-team/tilcai-i
 - Cambios locales subidos a `main`: guía de dependencias, plantilla de issues e historial.
 
 La función sigue apagada; el vault real y su integración quedan en INF-05 e INF-04.
+
+## 2026-12-03T05:48:01Z · SaulChoque · Codex (gpt-6.2-sol)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-05-optipagos-vault
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> continua con la siguiente issue [https://github.com/Optus-development-team/tilcai-infrastructure/issues/6#issue-6736224318](https://github.com/Optus-development-team/tilcai-infrastructure/issues/6#issue-6736224318)
+
+### Salida
+
+Preparé y ensayé el despliegue individual del vault de Optipagos. En un fork local de Avalanche C-Chain, la dirección prevista coincidió con el recibo y el alta en SQLite. El verificador rechazó discrepancias de operador, pausa y límites. Pasaron **38 pruebas Solidity y 411 de la aplicación**, además de lint y typecheck. [Rama y PR en borrador](https://github.com/Optus-development-team/tilcai-infrastructure/pulls?q=is%3Apr+head%3Afeat%2Finf-05-optipagos-vault)
+
+**INF-05 sigue abierta.** Para preparar la transacción real hacen falta el ID del tenant Optipagos, las direcciones públicas aprobadas del deployer y el owner, el ID del relayer y la confirmación de su firmante, los topes en USDC y los mínimos de liquidez en AVAX y USDC. También hace falta acceso operativo al relayer y a la base de registro. Con esos datos se puede presentar para aprobación la transacción concreta y su coste estimado. [Issue #6](https://github.com/Optus-development-team/tilcai-infrastructure/issues/6)
