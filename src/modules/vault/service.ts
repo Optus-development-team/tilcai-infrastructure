@@ -161,6 +161,7 @@ export class VaultDisbursementService {
       pendingAtomic: this.d.repo.pendingAtomic(
         this.identity.address,
         this.identity.asset.network,
+        this.identity.asset,
       ),
     };
   }
@@ -213,6 +214,7 @@ export class VaultDisbursementService {
     const capacity = this.d.repo.capacityRevision(
       this.identity.asset.network,
       this.identity.address,
+      this.identity.asset,
     );
     const observedAt = this.d.clock.now().getTime();
     let snapshot: [
@@ -264,6 +266,7 @@ export class VaultDisbursementService {
             this.d.repo.capacityRevision(
               this.identity.asset.network,
               this.identity.address,
+              this.identity.asset,
             ) ||
           now - observedAt > 30_000 ||
           Math.floor(now / 86_400_000) !== Math.floor(observedAt / 86_400_000)
@@ -317,10 +320,12 @@ export class VaultDisbursementService {
     return { httpStatus: 201, replayed: false, disbursement: d };
   }
   async processDue(limit = 20): Promise<number> {
+    // Only this vault's frozen obligations: after a rotation the previous vault's work is not ours.
     const due = this.d.repo.listDue(
       this.now(),
       limit,
       this.identity.asset.network,
+      { address: this.identity.address, asset: this.identity.asset },
     );
     for (const work of due) {
       try {
@@ -551,6 +556,54 @@ export class VaultDisbursementService {
         "SERVICE_UNAVAILABLE",
         "original vault adapter unavailable",
       );
+  }
+  /**
+   * Explicit, verified release of a FAILED obligation's HELD reservation. Only NO_LIABILITY is verifiable
+   * here: the chain must show the id unpaid at this moment. REFUND_CONFIRMED needs a trusted refund adapter and
+   * is not offered. Operator-side only (no route: INF-02 authorizes). The commercial reference stays used, so a
+   * released obligation never allows a second payout for it.
+   */
+  async releaseReservation(
+    id: string,
+    reference: string,
+    tenantId?: string,
+  ): Promise<VaultDisbursement> {
+    if (
+      typeof reference !== "string" ||
+      reference.trim() !== reference ||
+      reference.length < 1 ||
+      reference.length > 256
+    )
+      throw new DomainError("INVALID_INPUT", "release reference is required");
+    const d = this.mustGet(id, tenantId);
+    if (
+      d.status !== "FAILED" ||
+      d.reservation.state !== "HELD" ||
+      hasUnresolvedAttempt(d.attempts)
+    )
+      throw new DomainError(
+        "INVALID_STATE_TRANSITION",
+        "only a FAILED obligation with a HELD reservation can be released",
+      );
+    this.assertAdapter(d);
+    this.allow("INSPECT");
+    if ((await this.d.vault.paidAmount(disbursementIdBytes32(d.id))) > 0n)
+      throw new DomainError(
+        "INVALID_STATE_TRANSITION",
+        "the payout exists on chain: reconcile it, do not release",
+      );
+    try {
+      return this.apply(d, {
+        type: "RELEASE_RESERVATION",
+        at: this.now(),
+        reason: "NO_LIABILITY",
+        reference,
+      });
+    } catch (e) {
+      if (e instanceof ConcurrentUpdateError)
+        throw new DomainError("SERVICE_UNAVAILABLE", "disbursement changed concurrently");
+      throw e;
+    }
   }
   view(id: string, tenantId?: string) {
     const d = this.mustGet(id, tenantId);
