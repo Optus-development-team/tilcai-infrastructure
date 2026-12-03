@@ -253,3 +253,26 @@ With the flag on, `ctx.vaultRouter` (`modules/vault/router.ts`) selects the serv
 Limits: the `/v1/vault` routes stay operator-only (INF-02 authorizes tenants), so over HTTP the tenant is the
 legacy one; two-tenant isolation is exercised through the router and the shared database. Stellar vaults stay on the
 global service. The real instance is not updated here (INF-09 rehearses, INF-10 installs).
+
+## Vault authorization (INF-02)
+
+The vault routes (`/v1/vault/*`) stopped being operator-only and now use Core's scopes, which `TENANT_SCOPES` carries
+(`payments`, `accounts:read`, `accounts:write`, `vault:read`, `vault:disburse`). `payments` is not treasury access, and no
+vault scope grants operator access (`/v1/monitor`, `/v1/relayer` stay legacy-only and need `payments`).
+
+| Route | Scope |
+|---|---|
+| `GET /v1/vault`, `GET /v1/vault/disbursements/:id`, `POST /v1/vault/disbursements/:id/inspect`, `GET /v1/vault/ledger`, `GET /v1/vault/deposits/:id` | `vault:read` |
+| `POST /v1/vault/disbursements`, `POST /v1/vault/disbursements/:id/reconcile`, `POST /v1/vault/deposits` | `vault:disburse` |
+
+- **Resources come from the credential's tenant only.** Disbursements are found by `(id, tenant)`; the vault of an
+  admission is the tenant's registry vault (INF-04); the ledger and deposit declarations check that the vault (indexer
+  target) and the declaration (`deposit_declarations.tenant_id`, migration 15) belong to the caller.
+- **403 / 404 / 401.** A missing scope is 403. A resource that is someone else's answers exactly like one that does not
+  exist (404, same body), for disbursements, ledgers, vaults and deposit declarations. A suspended tenant, a revoked or
+  unknown key is 401.
+- **Legacy.** Keys from `TILCAI_API_KEYS` carry only `payments` (they were stored before the vault scopes existed). The
+  legacy tenant with `payments` keeps reaching the vault it always reached; any other tenant with only `payments` gets 403.
+- **No global fallback.** Without `VAULT_REGISTRY_ROUTING` the only vault is the global one: a non-legacy tenant gets 503
+  instead of falling into it. With it on, a tenant without a registry vault gets 400 and nothing is sent.
+- Issuing: `tenant key --scopes vault:read,vault:disburse`. Real credentials are INF-10's.

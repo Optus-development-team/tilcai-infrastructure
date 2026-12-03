@@ -66,11 +66,22 @@ interface Caller {
  * What a route asks of its caller. The vault, the event log and the relayer's status are TilcAI's
  * own: only the operator's keys (TILCAI_API_KEYS, the legacy tenant) reach them.
  */
+/**
+ * The vault is the one place where TilcAI's own treasury and a tenant's vault share a URL space, so it has its own
+ * scopes (Core's `vault:read` / `vault:disburse`) instead of `payments`. Reading never sends; anything that creates,
+ * reconciles or declares a deposit is `vault:disburse`. Null = not a vault path.
+ */
+function vaultScopeOf(method: string, path: string): "vault:read" | "vault:disburse" | null {
+  if (path !== "/v1/vault" && !path.startsWith("/v1/vault/")) return null;
+  const read = method === "GET" || method === "HEAD" || (method === "POST" && /^\/v1\/vault\/disbursements\/[^/]+\/inspect$/.test(path));
+  return read ? "vault:read" : "vault:disburse";
+}
 function requirementOf(method: string, path: string): { scope: TenantScope | null; operator: boolean } {
   if (path === "/v1/auth/context") return { scope: null, operator: false };
+  if (vaultScopeOf(method, path)) return { scope: null, operator: false };
   if (path === "/v1/accounts" || path.startsWith("/v1/accounts/")) return { scope: method === "GET" || method === "HEAD" ? "accounts:read" : "accounts:write", operator: false };
   const operator =
-    ["/v1/vault", "/v1/monitor", "/v1/relayer"].some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ||
+    ["/v1/monitor", "/v1/relayer"].some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ||
     path === "/v1/qr/providers" ||
     path.startsWith("/v1/dev/") ||
     (path.startsWith("/v1/qr/") && path.endsWith("/simulate-payment"));
@@ -106,6 +117,17 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
     const need = requirementOf(req.method, path);
     if ((need.operator && caller.tenantId !== LEGACY_TENANT_ID) || (need.scope !== null && !caller.scopes.includes(need.scope))) {
       return send(reply, 403, { error: new DomainError("FORBIDDEN").contract });
+    }
+    const vaultScope = vaultScopeOf(req.method, path);
+    if (vaultScope) {
+      // Keys issued before the vault scopes existed carry only `payments`: the operator's own keys (legacy tenant) keep
+      // reaching the vault they always reached. For any other tenant `payments` is not treasury access.
+      const legacy = caller.tenantId === LEGACY_TENANT_ID;
+      if (!caller.scopes.includes(vaultScope) && !(legacy && caller.scopes.includes("payments"))) {
+        return send(reply, 403, { error: new DomainError("FORBIDDEN").contract });
+      }
+      // Without registry routing the only vault is the global one: a tenant never falls back to it.
+      if (!legacy && !ctx.vaultRouter) return send(reply, 503, { error: new DomainError("SERVICE_UNAVAILABLE").contract });
     }
     callers.set(req, caller);
   });
@@ -378,11 +400,11 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
       .strict()
       .safeParse(req.body);
     if (!body.success) throw new DomainError("INVALID_INPUT");
-    const d = await indexerOf().declareDeposit(body.data);
+    const d = await indexerOf().declareDeposit(tenantOf(req), body.data);
     return send(reply, d.status === "DECLARED" ? 202 : 200, { deposit: depositView(d), credited: d.status === "VERIFIED" });
   });
   app.get<{ Params: { id: string } }>("/v1/vault/deposits/:id", async (req, reply) => {
-    const d = indexerOf().getDeclaration(req.params.id);
+    const d = indexerOf().getDeclaration(tenantOf(req), req.params.id);
     return send(reply, 200, { deposit: depositView(d), credited: d.status === "VERIFIED" });
   });
   /** Totals and recent events from the index: no chain access, no history scan. */
@@ -390,7 +412,7 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
     const q = z.object({ network: z.string().min(1).max(40), vault: z.string(), asset: z.string().optional() }).safeParse(req.query);
     if (!q.success) throw new DomainError("INVALID_INPUT");
     const indexer = indexerOf();
-    const target = await indexer.target(q.data.network, q.data.vault, q.data.asset);
+    const target = await indexer.target(tenantOf(req), q.data.network, q.data.vault, q.data.asset);
     const s = indexer.summary(target);
     const { recharged, disbursed, withdrawn, unexplainedOut } = s.totals;
     return send(reply, 200, {

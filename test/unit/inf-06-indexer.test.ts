@@ -28,7 +28,8 @@ const USER = `0x${"0".repeat(38)}11` as Hex;
 const OWNER = `0x${"0".repeat(38)}22` as Hex;
 const STRANGER = `0x${"0".repeat(38)}33` as Hex;
 const START = 100n;
-const target = (over: Partial<IndexTarget> = {}): IndexTarget => ({ network: fuji.id, asset: TOKEN, vault: VAULT, startBlock: START, ...over });
+const T0 = "tenant_legacy";
+const target = (over: Partial<IndexTarget> = {}): IndexTarget => ({ tenantId: T0, network: fuji.id, asset: TOKEN, vault: VAULT, startBlock: START, ...over });
 const code = (c: string) => (e: unknown) => { assert.ok(e instanceof DomainError); assert.equal(e.contract.code, c); return true; };
 
 function world(t: TestContext, opts: { minConfirmations?: number; maxBatches?: number } = {}) {
@@ -162,21 +163,21 @@ test("un depósito declarado por hash no acredita hasta verificar recibo, token,
   const w = world(t);
   w.chain.headBlock = 120n;
   const tx = w.chain.transfer(119n, TOKEN, USER, VAULT, 40n); // 2 confirmaciones
-  const declared = await w.indexer.declareDeposit({ network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "40" });
+  const declared = await w.indexer.declareDeposit(T0, { network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "40" });
   assert.equal(declared.status, "DECLARED");
   assert.equal(w.indexer.summary(w.t0).totals.recharged, 0n, "declarar no es acreditar");
-  const unknown = await w.indexer.declareDeposit({ network: fuji.id, vault: VAULT, txHash: `0x${"9".repeat(64)}`, amountAtomic: "1" });
+  const unknown = await w.indexer.declareDeposit(T0, { network: fuji.id, vault: VAULT, txHash: `0x${"9".repeat(64)}`, amountAtomic: "1" });
   assert.equal(unknown.status, "DECLARED", "un hash que la cadena no conoce nunca acredita");
   w.chain.headBlock = 125n;
   await w.indexer.verifyPending();
-  assert.equal(w.indexer.getDeclaration(declared.id).status, "VERIFIED");
-  assert.equal(w.indexer.getDeclaration(unknown.id).status, "DECLARED");
+  assert.equal(w.indexer.getDeclaration(T0, declared.id).status, "VERIFIED");
+  assert.equal(w.indexer.getDeclaration(T0, unknown.id).status, "DECLARED");
   assert.equal(w.indexer.summary(w.t0).totals.recharged, 40n);
   await w.indexer.scan(w.t0); // el escaneo ve el mismo log: no suma otra vez
   assert.equal(w.indexer.summary(w.t0).totals.recharged, 40n);
-  const again = await w.indexer.declareDeposit({ network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "40" });
+  const again = await w.indexer.declareDeposit(T0, { network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "40" });
   assert.equal(again.id, declared.id, "declarar dos veces es la misma declaración");
-  await assert.rejects(w.indexer.declareDeposit({ network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "41" }), code("IDEMPOTENCY_CONFLICT"));
+  await assert.rejects(w.indexer.declareDeposit(T0, { network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "41" }), code("IDEMPOTENCY_CONFLICT"));
 });
 
 test("se rechazan, sin acreditar, el recibo revertido, otro token, otro destino y otro importe", async (t) => {
@@ -189,21 +190,21 @@ test("se rechazan, sin acreditar, el recibo revertido, otro token, otro destino 
   const wrongAmount = w.chain.transfer(113n, TOKEN, USER, VAULT, 6n);
   const reasons: Array<[Hex, string]> = [[reverted, "REVERTED"], [wrongToken, "NO_TRANSFER_TO_VAULT"], [wrongDest, "NO_TRANSFER_TO_VAULT"], [wrongAmount, "AMOUNT_MISMATCH"]];
   for (const [tx, reason] of reasons) {
-    const d = await w.indexer.declareDeposit({ network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "5" });
+    const d = await w.indexer.declareDeposit(T0, { network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "5" });
     assert.equal(d.status, "REJECTED");
     assert.equal(d.reason, reason);
   }
   assert.equal(w.indexer.summary(w.t0).totals.recharged, 0n);
-  await assert.rejects(w.indexer.declareDeposit({ network: fuji.id, vault: STRANGER, txHash: reverted, amountAtomic: "5" }), code("INVALID_INPUT"), "vault que este runtime no indexa");
-  await assert.rejects(w.indexer.declareDeposit({ network: fuji.id, vault: VAULT, txHash: "0x12", amountAtomic: "5" }), code("INVALID_INPUT"));
-  await assert.rejects(w.indexer.declareDeposit({ network: fuji.id, vault: VAULT, txHash: reverted, amountAtomic: "0" }), code("INVALID_INPUT"));
+  await assert.rejects(w.indexer.declareDeposit(T0, { network: fuji.id, vault: STRANGER, txHash: reverted, amountAtomic: "5" }), code("NOT_FOUND"), "vault que este runtime no indexa");
+  await assert.rejects(w.indexer.declareDeposit(T0, { network: fuji.id, vault: VAULT, txHash: "0x12", amountAtomic: "5" }), code("INVALID_INPUT"));
+  await assert.rejects(w.indexer.declareDeposit(T0, { network: fuji.id, vault: VAULT, txHash: reverted, amountAtomic: "0" }), code("INVALID_INPUT"));
 });
 
 test("si la cadena reorganiza y el recibo desaparece, la declaración verificada vuelve a pendiente y el crédito se retira", async (t) => {
   const w = world(t);
   w.chain.headBlock = 120n;
   const tx = w.chain.transfer(105n, TOKEN, USER, VAULT, 12n);
-  const d = await w.indexer.declareDeposit({ network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "12" });
+  const d = await w.indexer.declareDeposit(T0, { network: fuji.id, vault: VAULT, txHash: tx, amountAtomic: "12" });
   assert.equal(d.status, "VERIFIED");
   await w.indexer.scan(w.t0); // fija el cursor y el hash que se comparará
   assert.equal(w.indexer.summary(w.t0).totals.recharged, 12n);
@@ -211,7 +212,7 @@ test("si la cadena reorganiza y el recibo desaparece, la declaración verificada
   w.chain.headBlock = 130n;
   await w.indexer.scan(w.t0);
   assert.equal(w.indexer.summary(w.t0).totals.recharged, 0n);
-  assert.equal(w.indexer.getDeclaration(d.id).status, "DECLARED");
+  assert.equal(w.indexer.getDeclaration(T0, d.id).status, "DECLARED");
 });
 
 test("recuperación fuera de la ventana del nodo: el índice nombra el pago y el recibo lo confirma; sin evidencia la reserva sigue incierta", async (t) => {
@@ -273,7 +274,7 @@ test("API: con la bandera apagada no hay índice (503); encendida, declara y lee
   assert.ok(on.ctx.indexer);
   // El runtime sin vault configurado no indexa ese vault: se rechaza en vez de aceptar un hash sobre un destino ajeno.
   const res = await on.app.inject({ method: "POST", url: "/v1/vault/deposits", headers, payload: body });
-  assert.equal(res.statusCode, 400);
+  assert.equal(res.statusCode, 404);
   assert.equal((await on.app.inject({ method: "POST", url: "/v1/vault/deposits", headers: {}, payload: body })).statusCode, 401, "sin credencial no entra");
 });
 

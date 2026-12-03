@@ -319,16 +319,17 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
       logRange: (network) => nets.evm.find((n) => n.id === network)?.maxLogRange ?? 2000,
       targets: async () => {
         const found = new Map<string, IndexTarget>();
-        const add = (network: string, asset: string, vault: string) => {
+        // The first owner of an address keeps it: the global vaults belong to the legacy operator, the registry's to their tenant.
+        const add = (tenantId: string, network: string, asset: string, vault: string) => {
           const key = `${network}:${vault.toLowerCase()}:${asset.toLowerCase()}`;
           const start = starts[`${network}:${vault.toLowerCase()}`];
-          if (!found.has(key)) found.set(key, { network, asset: asset.toLowerCase() as Hex, vault: vault.toLowerCase() as Hex, ...(Number.isSafeInteger(start) && start! >= 0 ? { startBlock: BigInt(start!) } : {}) });
+          if (!found.has(key)) found.set(key, { tenantId, network, asset: asset.toLowerCase() as Hex, vault: vault.toLowerCase() as Hex, ...(Number.isSafeInteger(start) && start! >= 0 ? { startBlock: BigInt(start!) } : {}) });
         };
-        for (const s of Object.values(vaults)) if (s.identity.asset.family === "evm") add(s.identity.asset.network, s.identity.asset.contract, s.identity.address);
+        for (const s of Object.values(vaults)) if (s.identity.asset.family === "evm") add(LEGACY_TENANT_ID, s.identity.asset.network, s.identity.asset.contract, s.identity.address);
         for (const tenant of await tenants.list()) {
           for (const v of await registry.listVaults(tenant.id)) {
             const marker = `${v.network}/erc20:`;
-            if (v.network.startsWith("eip155:") && v.assetId.startsWith(marker)) add(v.network, v.assetId.slice(marker.length), v.address);
+            if (v.network.startsWith("eip155:") && v.assetId.startsWith(marker)) add(tenant.id, v.network, v.assetId.slice(marker.length), v.address);
           }
         }
         return [...found.values()];

@@ -172,11 +172,15 @@ export class ChainIndexer {
     return { totals: this.d.repo.totals(k), cursor: this.d.repo.cursor(k), events: this.d.repo.events(k, 50) };
   }
 
-  async target(network: string, vault: string, asset?: string): Promise<IndexTarget> {
+  /**
+   * The vault of this tenant. A vault that does not exist and a vault that belongs to someone else answer the same
+   * way (`NOT_FOUND`), so the response never tells a caller which vaults other tenants have.
+   */
+  async target(tenantId: string, network: string, vault: string, asset?: string): Promise<IndexTarget> {
     const found = (await this.d.targets()).find(
-      (t) => t.network === network && lower(t.vault) === lower(vault) && (!asset || lower(t.asset) === lower(asset)),
+      (t) => t.tenantId === tenantId && t.network === network && lower(t.vault) === lower(vault) && (!asset || lower(t.asset) === lower(asset)),
     );
-    if (!found) throw new DomainError("INVALID_INPUT", "vault not indexed on this network");
+    if (!found) throw new DomainError("NOT_FOUND");
     return found;
   }
 
@@ -184,11 +188,11 @@ export class ChainIndexer {
    * Records the claim "this transaction recharged this vault". It credits nothing by itself: the credit is the
    * verified Transfer log, inserted with the same key the scan uses, so seeing it twice never counts it twice.
    */
-  async declareDeposit(input: DepositInput): Promise<DepositDeclaration> {
+  async declareDeposit(tenantId: string, input: DepositInput): Promise<DepositDeclaration> {
     if (!TX_HASH.test(input.txHash)) throw new DomainError("INVALID_INPUT", "txHash must be 32 bytes");
     if (!ADDRESS.test(input.vault)) throw new DomainError("INVALID_INPUT", "vault must be an address");
     if (!/^[1-9][0-9]{0,77}$/.test(input.amountAtomic)) throw new DomainError("INVALID_INPUT", "amountAtomic must be a positive integer");
-    const t = await this.target(input.network, input.vault, input.asset);
+    const t = await this.target(tenantId, input.network, input.vault, input.asset);
     const k = keyOf(t);
     const amount = BigInt(input.amountAtomic);
     const existing = this.d.repo.declaration(k, input.txHash as Hex);
@@ -197,16 +201,16 @@ export class ChainIndexer {
       return existing.status === "DECLARED" ? this.verify(existing) : existing;
     }
     const declaration: DepositDeclaration = {
-      id: `dep_${randomUUID()}`, network: t.network, asset: lower(t.asset), vault: lower(t.vault), txHash: lower(input.txHash as Hex),
+      id: `dep_${randomUUID()}`, tenantId, network: t.network, asset: lower(t.asset), vault: lower(t.vault), txHash: lower(input.txHash as Hex),
       amount, status: "DECLARED", reason: null, declaredAt: this.now(), resolvedAt: null,
     };
     this.d.repo.insertDeclaration(declaration);
     return this.verify(declaration);
   }
 
-  getDeclaration(id: string): DepositDeclaration {
+  getDeclaration(tenantId: string, id: string): DepositDeclaration {
     const d = this.d.repo.declarationById(id);
-    if (!d) throw new DomainError("NOT_FOUND");
+    if (!d || d.tenantId !== tenantId) throw new DomainError("NOT_FOUND");
     return d;
   }
 

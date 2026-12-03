@@ -6775,3 +6775,19 @@ Rama de INF-04 actualizada con `main` (INF-03 y INF-05 ya fusionados). Revisión
 ### Salida
 
 INF-06 (#7, responsable @SaulChoque, aquí como contribución) implementada en rama nueva apilada sobre INF-04: migración 14 aditiva (cursores, eventos indexados, declaraciones de depósito), `ChainIndexer` con cursor durable por red/activo/vault, lotes dentro de `maxLogRange`, timeout y backoff, dedupe por red+activo+vault+txHash+logIndex, finalidad por confirmaciones, detección de reorg, clasificación sin doble crédito (recarga/cobro/retiro), declaración de depósitos que no acredita sin verificar, recuperación de pagos vía índice fuera de la ventana de 24000 bloques, rutas de operador y paso del worker. Todo detrás de `CHAIN_INDEXER_ENABLED=false`. 450/450 pruebas (13 nuevas en `test/unit/inf-06-indexer.test.ts`), lint y typecheck limpios; 8 mutaciones rompen la suite. Límites: solo EVM, sin RPC real (cadena simulada), el cursor arranca en la cabecera salvo `INDEXER_START_BLOCKS_JSON`, un solo escáner, rutas solo para el operador (INF-02/INF-08).
+
+## 2026-12-03T22:58:20Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-02-autorizacion-vault
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> create una rama nueva y empieza a planificar ya que la mayria de esas issue estan ya echas y empieza a realizar esa issue de la mejor manera https://github.com/Optus-development-team/tilcai-infrastructure/issues/4 toma las mejores deciciones y has los cambios necesarios y que hasga el pr y los comentarios respectivos de que es lo que tomaste en cuenta que es lo que isiste y si falta tomar alguna decicion critica para tomar mejores decioens y recomendaciones
+>
+> completa la issue que estabas haciendo
+
+### Salida
+
+INF-02 (#4, responsable @SaulChoque, aquí como contribución) implementada en rama nueva apilada sobre INF-06: las rutas `/v1/vault/*` usan los scopes `vault:read`/`vault:disburse` de Core (`TENANT_SCOPES` ampliado), recursos resueltos solo desde el tenant de la credencial, libro y declaraciones de depósito con propietario (migración 15, `deposit_declarations.tenant_id`), 404 idéntico para ajeno y no existente, suspensión/revocación → 401, clave antigua (`payments`, tenant legacy) conserva su acceso, y sin routing un tenant recibe 503 en vez de caer al vault global. 457/457 pruebas (7 nuevas en `test/unit/inf-02-authorization.test.ts`), lint y typecheck limpios; 7 de 8 mutaciones rompen la suite (la octava es equivalente: los scopes vault tampoco tienen `payments`). Decisiones críticas pendientes para Saúl: ver el comentario del PR.

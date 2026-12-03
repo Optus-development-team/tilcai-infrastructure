@@ -4,7 +4,8 @@ export type TenantId = string & { readonly __brand: "tenant" };
 
 import type { TenantScope } from "tilcai-core/api";
 export type { TenantScope } from "tilcai-core/api";
-export const TENANT_SCOPES: readonly TenantScope[] = ["payments", "accounts:read", "accounts:write"];
+/** Core's five scopes. `payments` is not a wildcard: the vault needs `vault:read` / `vault:disburse`, and none of them grants operator access. */
+export const TENANT_SCOPES: readonly TenantScope[] = ["payments", "accounts:read", "accounts:write", "vault:read", "vault:disburse"];
 
 /** What TilcAI's relayers will pay for a tenant per UTC day. */
 export interface TenantQuota {
