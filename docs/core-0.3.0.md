@@ -44,3 +44,19 @@ Se conserva el paquete publicado exacto y la integridad del lockfile. Esta
 configuración no habilita los pasos de publicación de imagen ni de despliegue.
 El resultado de CI no acredita inventario de instancia, métricas operativas,
 finalidad verificada en el RPC real ni firma de fixtures/consumidores de INF-00.
+
+## Resultado de la nueva ejecución
+
+[CI 47011301231](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/47011301231) sobre
+`cf80f5bfc9a2f0806854dd74d065e4e433de2763`: **success**. Runner Node
+24.22.3. Instalación desde GitHub Packages con el pin y lock originales,
+**372/372 unitarias**, **5/5 Python** y **5/5 evidencia Soroban**; lint,
+typecheck y diff --check correctos. Los jobs `offline` y `verify` pasaron;
+la imagen Docker se construyó y el contenedor respondió a `/health`.
+Publicación y despliegue permanecieron omitidos. No se movieron fondos.
+
+INF-00 sigue abierta: inventario y línea base reales no verificados, fixtures
+PROPOSED pendientes de acuerdo con consumidores, política de finalidad sin
+verificación de instancia y preparación/conciliación del ledger previo pendiente.
+La comisión TilcAI de Optipagos se fijó en 0 bps y el calendario se mantiene por
+instrucción del usuario; esas decisiones constan en el contrato actualizado.

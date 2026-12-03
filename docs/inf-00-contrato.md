@@ -220,16 +220,28 @@ La matriz T1-T11 y la finalidad (sección 5) tienen 18 pruebas propias. Las comp
 esta matriz usaron un Core 0.3.0 **construido localmente desde `683dfbd`** (el registro privado devuelve
 401 en esa máquina), no el tarball publicado: no sustituyen al CI.
 
+## Decisiones del usuario · 2 de diciembre de 2026
+
+- TilcAI no cobrará comisión de servicio a Optipagos por ser proyectos hermanos:
+  la tasa de TilcAI para este tenant será **0 bps**. Esto no cambia otros tenants.
+  `FeePolicy.feeBps` no identifica al cobrador; una eventual comisión de Optipagos
+  a sus usuarios requiere una decisión separada. Sin otra comisión aprobada,
+  la cotización debe conservar `feeAtomic="0"` y `netAtomic=grossAtomic`.
+  Los 50 bps de ejemplo no constituyen una tarifa de producción aprobada.
+- Se mantienen calendario y asignaciones hasta indicación expresa del usuario:
+  objetivo jueves **3 de diciembre**, ventana **16:00–18:00 America/La_Paz**.
+  Los bloqueos se informan y no habilitan una reprogramación automática.
+- Estas decisiones no firman fixtures ni acreditan configuración de instancia,
+  finalidad observada en RPC real o implementación del coordinador onramp.
+
 ## 9. Lo pendiente para cerrar INF-00
 
 - Inspección real de instancia, base, imagen, pendientes y línea base de latencia/colas.
 - Revisión conjunta de fixtures y consumidores SDK/Optipagos contra Core 0.3.0.
-- Tarifa de producción y calendario/reparto de INF-06 y SDK-01.
+- Aplicar y verificar en los consumidores la comisión de servicio TilcAI de 0 bps para Optipagos; mantener calendario y reparto vigentes. Una comisión comercial de Optipagos requeriría decisión independiente.
 - Provisión operativa del registro/política y conciliación/archivo del ledger anterior antes del despliegue.
 - Acordar y verificar la política de finalidad por red (sección 5.2) con la configuración real de la instancia.
-- Repetir el CI de Infrastructure con acceso de lectura a `@tilcai/core@0.3.0`: la ejecución
-  [46983470059](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/46983470059)
-  falló en `npm ci` con 403 y sus pruebas no llegaron a correr; el CI de Core no lo sustituye.
+- CI de Infrastructure **resuelto**: [47011301231](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/47011301231) sobre `cf80f5b` pasó con el paquete publicado: 372 unitarias, 5 Python, 5 evidencia Soroban, lint/tipos y build/arranque Docker. La ejecución anterior 46983470059 queda como antecedente del 403; no acredita producción. [Detalle de autenticación y evidencia](core-0.3.0.md#resultado-de-la-nueva-ejecución).
 - Rampa con evidencia bancaria autenticada, devolución verificada y P2P siguen siendo trabajo aparte.
 
 Estas tareas no se consideran resueltas por tener pruebas offline correctas. Se mantiene

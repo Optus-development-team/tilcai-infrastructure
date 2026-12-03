@@ -5545,3 +5545,31 @@ Se publicó en el PR #13 el detalle de T1–T11 (https://github.com/Optus-develo
 ### Salida
 
 Comentario de SaulChoque (HEAD `30edc32`) atendido sobre esa misma versión. Mis dos commits locales anteriores (`3216180`, `3836601`) se contrastaron con su rama y quedaron superados (ids, `inspectionEnabled` y el modelo `PREPARED/SENT/UNCERTAIN` ya no existen en el HEAD); se conservan solo en la rama local `backup/inf-00-local-3836601`, y sus entradas de historial se rescataron aquí. Cambios nuevos: matriz T1–T11 (`test/fixtures/inf-00/transitions.json` y `test/unit/inf-00-t-matrix.test.ts`, 18 pruebas) con T7 dividido en rechazo inicial, `failed` genérico y reversión probada, y T8/T11 verificando que ningún tiempo autoriza otro envío; criterio de finalidad por red (EVM `EVM_MIN_CONFIRMATIONS(_MAINNET)` = 1 por defecto, Stellar fijo en 1) con pruebas de que por debajo del mínimo no se liquida ni se cierra por reversión; contrato §5.1, §5.2, §8 y §9 al día. Verificado por mutación (reenviar con UNKNOWN, cerrar con `failed` genérico, liquidar sin confirmaciones). 372/372 pruebas, typecheck y lint limpios, con un Core 0.3.0 construido localmente desde `683dfbd` (el registro da 401 aquí). El comentario anterior de este PR (T1–T11 del modelo viejo) queda sustituido por esta matriz. INF-00 NO se cierra: el propio comentario de Saúl y el contrato piden mantenerla abierta hasta la inspección real de la instancia, la línea base, el acuerdo de fixtures y consumidores, la tarifa de producción, el calendario y el CI con acceso al paquete privado. Commit local, sin push.
+
+
+## 2026-12-03T01:23:17Z · SaulChoque · Codex (GPT-6)
+
+- **Sesión:** n/d
+- **Rama:** docs/inf-00-contrato-compartido
+- **Repositorios:** TilcAI/tilcai-infrastructure (plan local e historial); Optus-development-team/tilcai-infrastructure (workflow CI, contrato, evidencia e historial en PR #13); Notion técnico TilcAI
+
+### Prompt
+
+> lsito, vuelve a probar el CI y si no hay mas pendientes escribe un comentario de finalizacion y cierra la issue
+
+### Salida
+
+El [CI completo pasó](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/47011301231) sobre `cf80f5b`, usando Core 0.3.0 publicado:
+
+- **372/372 unitarias**, **5/5 Python** y **5/5 evidencia Soroban**.
+- Lint, tipos, construcción Docker y arranque del contenedor correctos.
+- Sin publicación ni despliegue.
+
+**No cerré [INF-00](https://github.com/Optus-development-team/tilcai-infrastructure/issues/1) ni publiqué un comentario de finalización**, porque todavía faltan:
+
+- Inventario real de la instancia y línea base de latencia/colas.
+- Verificar finalidad con la configuración y RPC reales.
+- Acordar los fixtures, aún `PROPOSED`, con SDK/Optipagos.
+- Preparación y conciliación del ledger anterior antes del despliegue.
+
+Conecté el nuevo secreto al workflow y actualicé la documentación del PR y [Notion técnico](https://www.notion.so/4292dc79a42581f6b3c0c6ffd796bcf7). También quedó registrado: **comisión TilcAI de 0 bps para Optipagos y calendario vigente**.
