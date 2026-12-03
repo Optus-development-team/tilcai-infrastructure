@@ -169,7 +169,10 @@ state machine and **no migration**. What it fixes and guarantees:
   (tenant, environment, external_ref), independent of the vault: after a rotation a new key with the same reference
   is `DUPLICATE` and nothing is sent. A test pins that index.
 - **Capacity belongs to the physical vault** (network + address + asset), summed across tenants. FAILED obligations
-  keep their HELD reservation until an explicit, verified release. Admission re-reads the pending total inside the
+  keep their HELD reservation until an explicit, verified release: `VaultDisbursementService.releaseReservation`
+  (operator side, no route: INF-02 authorizes) accepts only a FAILED obligation with a HELD reservation, only
+  from the service of its frozen vault, and only while the chain shows the id **unpaid** (`NO_LIABILITY`). It frees
+  the capacity but never the commercial reference. `REFUND_CONFIRMED` needs a trusted refund adapter and is not offered. Admission re-reads the pending total inside the
   insert transaction, so two concurrent admissions cannot both take the last capacity.
 - **The work queue is per vault.** `listDue` takes the vault: before, the service for the new vault listed every
   PENDING obligation of the network, including those frozen to the rotated-out vault, which it cannot process

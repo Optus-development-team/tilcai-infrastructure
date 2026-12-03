@@ -5989,3 +5989,87 @@ Se subió c54a562 al PR #14 (migrationsLatest = 13) y se comentó en el PR con e
 ### Salida
 
 INF-01 (#2) cerrada y fusionada (PR #14, 586f27b). Rama nueva `feat/inf-03-aislamiento-reservas` desde `origin/main` (b94be80), solo local. Se encontró y corrigió un fallo real de rotación: la cola de trabajo (`listDue`) era por red, así que el servicio del vault nuevo listaba las obligaciones congeladas al vault anterior, que no puede procesar, y llenaban su LIMIT reintentándose sin fin. Cambios: `listDue` y la capacidad (`pendingAtomic`, `capacityRevision`) por vault físico exacto (red + dirección + activo); nuevo `modules/tenants/business-vault-identity.ts` (identidad de Core desde el registro de INF-01, vaultId lógico estable en la rotación); `FakeVault` con dirección configurable; 13 pruebas nuevas (`inf-03-isolation.test.ts`) con dos vaults de prueba en la misma red, dos tenants, replay, referencia comercial, capacidad, cola, crash y concurrencia; tres mutaciones hacen fallar la suite. Sin migración. typecheck y lint limpios, 424/424 con un Core 0.3.0 construido localmente. No se probó contra la instancia testnet; la conexión al runtime es INF-04. Sin push: el sistema de permisos lo bloqueó por no haberlo pedido el usuario.
+
+## 2026-12-03T06:05:40Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-03-aislamiento-reservas
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ok has la pr y pon en comentarios y ve que fallos coregiste y que cumplimos de lo que nos dise de lo que s es la issue genra el pr para la issue inf-03
+
+### Salida
+
+Se subió la rama y se abrió el PR #16 hacia `main` (revisor SaulChoque, asignado JHAMILCALI) con la descripción: fallo corregido (cola por red que mezclaba obligaciones del vault anterior), cambios y checklist de #3. Comentario de revisión en el PR con lo cumplido, lo no cumplido (liberación explícita verificada de reservas no existe aún; conexión al runtime es INF-04; CI con Core publicado sin lanzar; nada probado en la instancia) y tres decisiones para Saúl. No se cerró la issue #3 ni se tocó el tablero. Entrada sin commit.
+
+## 2026-12-03T18:21:28Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-03-aislamiento-reservas (solo lectura de GitHub y de endpoints públicos)
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> revisa lo que nos dijo saul en esta pr https://github.com/Optus-development-team/tilcai-infrastructure/pull/15 y dentor de lo que es la issue de inf-05 nos dejo el siguinte comentario https://github.com/Optus-development-team/tilcai-infrastructure/issues/6#issuecomment-7387438511
+
+### Salida
+
+Leídos el PR #15 (INF-05, solo preparación: CLI de plan/verify sin firma ni base de datos, y OPTIPAGOS_VAULT.md) y el comentario de Saúl, idéntico en el PR y en la issue #6. Verificado en lectura pública: el Safe 2-de-3 (umbral 2, 3 propietarios, nonce 1, una transacción ejecutada con el hash indicado y 2 confirmaciones) y que migrate() tolera el hueco 1..10,13 en schema_migrations. Observado: el deployer tiene 0,0609 AVAX (Saúl reportó ~0,077) y el operador 0x7180… tiene 0 AVAX. Puntos abiertos señalados al usuario: el tope acumulado por usuario no tiene código ni campo de usuario en la solicitud de Core; el registro mainnet (la instancia mainnet está en la migración 6 y el tenant se verificó en la instancia testnet); la instancia testnet con 14 desembolsos antiguos no podrá arrancar main hasta reconciliarlos; el gas de creación frente al saldo del deployer. No se publicó ningún comentario, no se aprobó el PR #15 y la issue #6 sigue abierta (el vault no existe). Entrada sin commit.
+
+## 2026-12-03T18:43:48Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-03-aislamiento-reservas (acciones solo en GitHub; lectura pública de la cadena)
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> https://github.com/Optus-development-team/tilcai-infrastructure/issues/6 ya esta y en su pr ya lo dejo claro todo pero como lo ves ya aprobale lo que es la pr y cerar la issue de a inf-05
+
+### Salida
+
+Saúl había desplegado el vault (tx 0x44ba…8be0, contrato 0x9ccB…35Fd) y registrado el alta en la base de saul-tilcai-lor. Verificado por el agente en cadena (lectura pública): código, creación directa desde el deployer con dirección derivada coincidente, y todos los getters (USDC nativo, owner = Safe 2-de-3, operador, topes 100/500 USDC, sin pausa, 0 USDC). No verificado: bytecode contra artefacto y la fila del registro. Se aprobó el PR #15 (queda abierto, no se fusionó) y se cerró la issue #6 como completada con un comentario de evidencia (#issuecomment-7388583480) que registra la liquidez observada (vault 0 USDC, operador 0 AVAX, deployer ~0,061 AVAX) y lo que sigue abierto: allowlist sin aplicar, tope por usuario sin implementación, registro mainnet/INF-04/INF-10 y fondeo. No se tocó el tablero. Entrada sin commit.
+
+## 2026-12-03T19:10:09Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-03-aislamiento-reservas (solo lectura de GitHub)
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ok que le falta a la pr para que se cierre? lo de saul
+
+### Salida
+
+PR #15 (INF-05, de Saúl): aprobado por el usuario (APPROVED), CLEAN, mergeable, rama con el main actual; CI manual en verde sobre f4e2f04 (el segundo commit es documentación). Solo falta que Saúl lo fusione; la issue #6 ya está cerrada. Estado del PR #16 (INF-03): CLEAN, sin revisión de Saúl ni CI lanzado.
+
+## 2026-12-03T19:10:09Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-03-aislamiento-reservas (solo lectura de GitHub)
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ok pero de inf-03 que es lo que nos falta para que se ciere la issue y pasemos a la inf-04
+
+### Salida
+
+Para cerrar INF-03 (#3) faltan: la liberación explícita verificada de reservas (único punto del checklist sin cumplir; Core ya tiene RELEASE_RESERVATION pero el servicio no ofrece la operación verificada), corregir mi comentario del PR #16 que lo daba por inexistente, lanzar el CI manual de la rama, y la revisión y fusión de Saúl. INF-04 (#5) cierra con dependencia de INF-03 e INF-01, pero puede empezar ya apilada sobre la rama de INF-03. Nada se ejecutó en este prompt.
+
+## 2026-12-03T19:18:26Z · JHAMILCALI · Claude Code (Claude Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-03-aislamiento-reservas
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> has esto ya para terminar lo que es la pr para la issue 03  haz la liberación verificada y publico la corrección, y si lanzo el CI.
+
+### Salida
+
+Se añadió `VaultDisbursementService.releaseReservation` (liberación explícita y verificada, solo NO_LIABILITY): exige obligación FAILED con reserva HELD, el servicio de su vault congelado y que la cadena muestre el id sin pagar; libera la capacidad pero no la referencia comercial; sin ruta HTTP (INF-02 autoriza). 3 pruebas nuevas; dos mutaciones (quitar la verificación en cadena y quitar la guarda de estado) hacen fallar la suite. typecheck, lint y 427/427 con un Core 0.3.0 local. Se subió al PR #16, se publicó la corrección del comentario anterior (la liberación sí existía en Core y en el repositorio; faltaba la operación verificada del servicio) y se lanzó el CI manual de la rama. REFUND_CONFIRMED no se ofrece (requiere un adaptador de reembolsos de confianza).

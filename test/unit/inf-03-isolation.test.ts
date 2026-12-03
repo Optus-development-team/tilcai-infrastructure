@@ -13,7 +13,8 @@ import type { TenantId } from "../../src/modules/tenants/ports.ts";
 import { SqliteVaultRepository } from "../../src/modules/vault/repository.ts";
 import { VaultDisbursementService } from "../../src/modules/vault/service.ts";
 import { FakeClock } from "../support/fakes.ts";
-import { BUYER, ENABLED_VAULT_POLICY, FakeVault, FakeVaultSubmitter } from "../support/vault-fakes.ts";
+import { disbursementIdBytes32 } from "../../src/modules/vault/disbursement-id.ts";
+import { BUYER, ENABLED_VAULT_POLICY, FakeVault, FakeVaultSubmitter, RELAYER } from "../support/vault-fakes.ts";
 
 // INF-03 · aislamiento financiero sobre Core 0.3.0 y el registro de INF-01.
 // Direcciones sintéticas: ningún vault real ni fondos. Dos vaults de prueba en la misma red (Fuji).
@@ -315,4 +316,93 @@ test("la misma solicitud concurrente de un mismo tenant produce una sola obligac
   assert.deepEqual(results.map((r) => r.httpStatus).sort(), [200, 201]);
   assert.equal(results[0]!.disbursement.id, results[1]!.disbursement.id);
   assert.equal((w.db.prepare("SELECT count(*) AS n FROM vault_payments").get() as { n: number }).n, 1);
+});
+
+// --- Liberación explícita y verificada de la reserva de una obligación fallida -------------------------------------
+
+/** Una obligación FAILED (único intento rechazado, maxAttempts 1) cuya reserva sigue HELD. */
+async function failed(w: Awaited<ReturnType<typeof world>>, id: VaultIdentity, vault = new FakeVault(id.address as `0x${string}`)) {
+  const submitter = new FakeVaultSubmitter(vault);
+  const svc = new VaultDisbursementService({
+    repo: new SqliteVaultRepository(w.db), vault, submitter, network: fuji, identity: id, policy: ENABLED_VAULT_POLICY,
+    clock: w.clock, log: silentLogger, options: { pollMs: 1000, minConfirmations: 1, maxAttempts: 1 },
+  });
+  submitter.failNextSubmit = "rejected";
+  const d = (await svc.create(w.request(id), w.t1)).disbursement;
+  await svc.step(d);
+  assert.equal(svc.mustGet(d.id).status, "FAILED");
+  assert.equal(svc.mustGet(d.id).reservation.state, "HELD");
+  return { svc, vault, submitter, d };
+}
+
+test("la liberación verificada libera la capacidad, conserva el estado FAILED y deja la referencia comercial usada", async (t) => {
+  const w = await world(t);
+  await w.register(w.t1, 0xa1);
+  const id = await w.identity(w.t1);
+  const { svc, vault, d } = await failed(w, id);
+  vault.dailyLimit = 15_000_000n; // con la reserva retenida no cabe otra obligación
+  await assert.rejects(svc.create(w.request(id, { externalRef: "purchase:2", idempotencyKey: "key-isolation-02" }), w.t1), code("PAYMENT_LIMIT"));
+  const repo = new SqliteVaultRepository(w.db);
+  const before = repo.capacityRevision(fuji.id, id.address, id.asset);
+  w.clock.advance(1000);
+  const released = await svc.releaseReservation(d.id, "ops-ticket-0001", w.t1);
+  assert.equal(released.status, "FAILED", "liberar la reserva no reescribe el fallo");
+  assert.equal(released.reservation.state, "RELEASED");
+  assert.deepEqual({ reason: released.reservation.release?.reason, reference: released.reservation.release?.reference },
+    { reason: "NO_LIABILITY", reference: "ops-ticket-0001" });
+  assert.equal(released.amountAtomic, d.amountAtomic);
+  assert.equal(repo.pendingAtomic(id.address, fuji.id, id.asset), 0n);
+  assert.equal(repo.capacityRevision(fuji.id, id.address, id.asset), before + 1, "la revisión de capacidad cambia");
+  assert.ok(svc.view(d.id).events.some((e) => e.type === "RELEASE_RESERVATION"));
+  assert.equal((await svc.create(w.request(id, { externalRef: "purchase:2", idempotencyKey: "key-isolation-02" }), w.t1)).httpStatus, 201, "la capacidad liberada se puede usar");
+  vault.dailyLimit = 500_000_000n; // con capacidad de sobra, lo que rechaza es la referencia (sin capacidad sería PAYMENT_LIMIT: tampoco habría pago)
+  await assert.rejects(svc.create(w.request(id, { idempotencyKey: "key-isolation-99" }), w.t1), code("DUPLICATE"), "la referencia sigue usada: no hay segundo payout");
+  assert.equal((await svc.create(w.request(id), w.t1)).disbursement.id, d.id, "el replay devuelve la obligación original");
+});
+
+test("no se libera si la cadena muestra el pago, ni si la obligación no está FAILED/HELD, ni dos veces", async (t) => {
+  const w = await world(t);
+  await w.register(w.t1, 0xa1);
+  const id = await w.identity(w.t1);
+  const paid = await failed(w, id);
+  paid.vault.execute(RELAYER, paid.vault.encodeDisburse(disbursementIdBytes32(paid.d.id), BUYER, BigInt(paid.d.amountAtomic)));
+  await assert.rejects(paid.svc.releaseReservation(paid.d.id, "ops-ticket-0002", w.t1), code("INVALID_STATE_TRANSITION"));
+  assert.equal(paid.svc.mustGet(paid.d.id).reservation.state, "HELD", "un pago en cadena nunca libera la reserva");
+
+  const w2 = await world(t);
+  await w2.register(w2.t1, 0xa1);
+  const id2 = await w2.identity(w2.t1);
+  const live = w2.service(id2);
+  const pending = (await live.svc.create(w2.request(id2), w2.t1)).disbursement;
+  await assert.rejects(live.svc.releaseReservation(pending.id, "ops-ticket-0003", w2.t1), code("INVALID_STATE_TRANSITION"), "PENDING");
+  await live.svc.step(pending);
+  w2.clock.advance(61_000);
+  await live.svc.processDue();
+  assert.equal(live.svc.mustGet(pending.id).status, "SETTLED");
+  await assert.rejects(live.svc.releaseReservation(pending.id, "ops-ticket-0003", w2.t1), code("INVALID_STATE_TRANSITION"), "SETTLED");
+
+  const w3 = await world(t);
+  await w3.register(w3.t1, 0xa1);
+  const id3 = await w3.identity(w3.t1);
+  const twice = await failed(w3, id3);
+  await twice.svc.releaseReservation(twice.d.id, "ops-ticket-0004", w3.t1);
+  await assert.rejects(twice.svc.releaseReservation(twice.d.id, "ops-ticket-0005", w3.t1), code("INVALID_STATE_TRANSITION"), "ya liberada");
+  assert.equal(twice.svc.mustGet(twice.d.id).reservation.release?.reference, "ops-ticket-0004", "la primera liberación no se reescribe");
+});
+
+test("la liberación valida la referencia, el tenant y que el servicio sea el del vault congelado de la obligación", async (t) => {
+  const w = await world(t);
+  const v1 = await w.register(w.t1, 0xa1);
+  await w.register(w.t2, 0xc1);
+  const id = await w.identity(w.t1);
+  const { svc, d } = await failed(w, id);
+  for (const bad of ["", " padded ", "x".repeat(257)]) await assert.rejects(svc.releaseReservation(d.id, bad, w.t1), code("INVALID_INPUT"));
+  await assert.rejects(svc.releaseReservation(d.id, "ops-ticket-0006", w.t2), code("NOT_FOUND"), "otro tenant no libera");
+  // Tras rotar, el servicio del vault nuevo no puede liberar lo congelado al anterior.
+  await w.registry.retireVault(v1.id);
+  await w.register(w.t1, 0xa2);
+  const next = w.service(await w.identity(w.t1));
+  await assert.rejects(next.svc.releaseReservation(d.id, "ops-ticket-0007", w.t1), code("SERVICE_UNAVAILABLE"));
+  assert.equal(svc.mustGet(d.id).reservation.state, "HELD");
+  assert.equal((await svc.releaseReservation(d.id, "ops-ticket-0007", w.t1)).reservation.state, "RELEASED", "el vault original sí puede");
 });
