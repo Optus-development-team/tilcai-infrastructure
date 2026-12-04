@@ -657,4 +657,13 @@ CREATE TABLE deposit_declarations (
 );
 `,
   },
+  {
+    // INF-02: a deposit declaration belongs to the tenant that made it; reading it back checks that owner. Additive:
+    // declarations that already exist belong to the legacy tenant, the only one that could declare before.
+    id: 15,
+    sql: `
+ALTER TABLE deposit_declarations ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'tenant_legacy';
+CREATE INDEX ix_deposit_declarations_tenant ON deposit_declarations(tenant_id, status);
+`,
+  },
 ];

@@ -133,8 +133,8 @@ export class SqliteChainIndex implements DisbursedIndex {
 
   insertDeclaration(d: DepositDeclaration): void {
     this.db
-      .prepare("INSERT INTO deposit_declarations(id,network,asset,vault,tx_hash,amount,status,reason,declared_at,resolved_at) VALUES(?,?,?,?,?,?,?,?,?,?)")
-      .run(d.id, d.network, lower(d.asset), lower(d.vault), lower(d.txHash), d.amount.toString(), d.status, d.reason, d.declaredAt, d.resolvedAt);
+      .prepare("INSERT INTO deposit_declarations(id,tenant_id,network,asset,vault,tx_hash,amount,status,reason,declared_at,resolved_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
+      .run(d.id, d.tenantId, d.network, lower(d.asset), lower(d.vault), lower(d.txHash), d.amount.toString(), d.status, d.reason, d.declaredAt, d.resolvedAt);
   }
 
   /** Verified evidence and its events land together: no VERIFIED declaration without the credit, no credit without it. */
@@ -162,7 +162,7 @@ function toEvent(r: EventRow): ChainEvent {
 
 function toDeclaration(r: DeclRow): DepositDeclaration {
   return {
-    id: r.id!, network: r.network!, asset: r.asset as Hex, vault: r.vault as Hex, txHash: r.tx_hash as Hex, amount: BigInt(r.amount!),
+    id: r.id!, tenantId: r.tenant_id!, network: r.network!, asset: r.asset as Hex, vault: r.vault as Hex, txHash: r.tx_hash as Hex, amount: BigInt(r.amount!),
     status: r.status as DepositStatus, reason: r.reason ?? null, declaredAt: r.declared_at!, resolvedAt: r.resolved_at ?? null,
   };
 }

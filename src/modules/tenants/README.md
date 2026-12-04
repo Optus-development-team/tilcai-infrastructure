@@ -270,9 +270,8 @@ Do not rewrite their identities or allow an uncertain payment to be retried from
 | Read without submitter, no timeout resend | GET with the composition root and mocked chain; accepted/unknown attempts stay visible |
 | Quotas/backoff/readiness | Isolated queues and recovery tests; EVM readiness checks; Stellar rejection |
 
-Production vault routes remain operator-only until INF-02 implements vault scopes and tenant authorization.
-The two-tenant handler test deliberately does not certify that authorization boundary. No test-only bypass
-is added to the production server. INF-04 does not wait for INF-02 to close; rollout must wait for its gates.
+The two-tenant handler test exercises the router/service/worker, not the HTTP authorization boundary; that
+boundary is INF-02, below. No test-only bypass is added to the production server.
 
 BOB→USDC orchestration is INF-12 (#9), local wallet A→B is INF-11 (#8). Their completion is not claimed
 by these vault-runtime tests. A→B must not spend a business vault's balance. Beta vault liquidity is
@@ -282,3 +281,28 @@ Generic historical deployment/preflight scripts under `contracts/soroban` and th
 tenant-specific Optipagos vault preflight; do not infer Stellar compatibility from archived tooling.
 
 INF-09 rehearses historical-ledger recovery and migration, INF-10 installs/activates; neither was executed.
+
+## Vault authorization (INF-02)
+
+The vault routes (`/v1/vault/*`) stopped being operator-only and now use Core's scopes, which `TENANT_SCOPES` carries
+(`payments`, `accounts:read`, `accounts:write`, `vault:read`, `vault:disburse`). `payments` is not treasury access, and no
+vault scope grants operator access (`/v1/monitor`, `/v1/relayer` stay legacy-only and need `payments`).
+
+| Route | Scope |
+|---|---|
+| `GET /v1/vault`, `GET /v1/vault/disbursements/:id`, `POST /v1/vault/disbursements/:id/inspect`, `GET /v1/vault/ledger`, `GET /v1/vault/deposits/:id` | `vault:read` |
+| `POST /v1/vault/disbursements`, `POST /v1/vault/disbursements/:id/reconcile`, `POST /v1/vault/deposits` | `vault:disburse` |
+
+- **Resources come from the credential's tenant only.** Disbursements are found by `(id, tenant)`; the vault of an
+  admission is the tenant's registry vault (INF-04); the ledger and deposit declarations check that the vault (indexer
+  target) and the declaration (`deposit_declarations.tenant_id`, migration 15) belong to the caller.
+- **403 / 404 / 401.** A missing scope is 403. A resource that is someone else's answers exactly like one that does not
+  exist (404, same body), for disbursements, ledgers, vaults and deposit declarations. A suspended tenant, a revoked or
+  unknown key is 401.
+- **Legacy.** Keys from `TILCAI_API_KEYS` carry only `payments` (they were stored before the vault scopes existed). The
+  legacy tenant with `payments` keeps reaching the vault it always reached; any other tenant with only `payments` gets 403.
+- **No global fallback.** The beta has no global vault at all (retired in INF-04): without `VAULT_REGISTRY_ROUTING`
+  every `/v1/vault/*` request is 503 for every tenant, legacy included. With it on, a tenant without a registry
+  vault for the slot gets 400 and nothing is sent; the legacy tenant reaches its vault through its backfilled
+  registry row (INF-01), not a special case.
+- Issuing: `tenant key --scopes vault:read,vault:disburse`. Real credentials are INF-10's.

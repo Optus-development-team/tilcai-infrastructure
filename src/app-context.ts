@@ -205,15 +205,16 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
       logRange: (network) => nets.evm.find((n) => n.id === network)?.maxLogRange ?? 2000,
       targets: async () => {
         const found = new Map<string, IndexTarget>();
-        const add = (network: string, asset: string, vault: string) => {
+        // Every address comes from the registry now: the beta has no global vault (legacy included, backfilled by INF-01).
+        const add = (tenantId: string, network: string, asset: string, vault: string) => {
           const key = `${network}:${vault.toLowerCase()}:${asset.toLowerCase()}`;
           const start = starts[`${network}:${vault.toLowerCase()}`];
-          if (!found.has(key)) found.set(key, { network, asset: asset.toLowerCase() as Hex, vault: vault.toLowerCase() as Hex, ...(Number.isSafeInteger(start) && start! >= 0 ? { startBlock: BigInt(start!) } : {}) });
+          if (!found.has(key)) found.set(key, { tenantId, network, asset: asset.toLowerCase() as Hex, vault: vault.toLowerCase() as Hex, ...(Number.isSafeInteger(start) && start! >= 0 ? { startBlock: BigInt(start!) } : {}) });
         };
         for (const tenant of await tenants.list()) {
           for (const v of await registry.listVaults(tenant.id)) {
             const marker = `${v.network}/erc20:`;
-            if (v.network.startsWith("eip155:") && v.assetId.startsWith(marker)) add(v.network, v.assetId.slice(marker.length), v.address);
+            if (v.network.startsWith("eip155:") && v.assetId.startsWith(marker)) add(tenant.id, v.network, v.assetId.slice(marker.length), v.address);
           }
         }
         return [...found.values()];

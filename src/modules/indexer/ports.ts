@@ -39,6 +39,8 @@ export interface ChainLogSource {
 
 /** One vault of one network, whose token movements are indexed. Addresses are lower-case. */
 export interface IndexTarget {
+  /** Who owns this vault: only that tenant reads its ledger or declares deposits into it. */
+  tenantId: string;
   network: string;
   asset: Hex;
   vault: Hex;
@@ -75,6 +77,7 @@ export type DepositStatus = "DECLARED" | "VERIFIED" | "REJECTED";
 
 export interface DepositDeclaration {
   id: string;
+  tenantId: string;
   network: string;
   asset: Hex;
   vault: Hex;
