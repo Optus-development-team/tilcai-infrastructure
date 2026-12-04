@@ -28,6 +28,7 @@ import { sameHex } from "../../shared/hex.ts";
 import type { Logger } from "../../shared/log.ts";
 import { SubmissionRejected } from "../crosschain/ports.ts";
 import type { EventSink } from "../monitor/domain.ts";
+import type { DisbursedIndex } from "../indexer/ports.ts";
 import { disbursementIdBytes32 } from "./disbursement-id.ts";
 import type {
   VaultNetwork,
@@ -64,6 +65,8 @@ export interface VaultDeps {
   identity?: VaultIdentity;
   /** Set when the service belongs to one tenant's registry vault: it never admits or processes another tenant's payments. */
   tenantId?: string;
+  /** INF-06: the durable chain index. A payout the node's search window no longer shows is found here first. */
+  index?: DisbursedIndex;
   options: {
     pollMs: number;
     minConfirmations: number;
@@ -457,10 +460,17 @@ export class VaultDisbursementService {
     }
   }
   private async recover(d: VaultDisbursement): Promise<VaultDisbursement> {
-    const found = await this.d.vault.findDisbursed(
-      disbursementIdBytes32(d.id),
-      this.d.repo.work(d.id).fromBlock,
-    );
+    const id32 = disbursementIdBytes32(d.id);
+    // The index is not proof by itself: whatever it names still has to match the receipt below. A miss falls back to
+    // the bounded node search, and no evidence at all keeps the reservation uncertain as before.
+    const indexed = this.d.index?.findDisbursed({
+      network: this.identity.asset.network,
+      vault: this.identity.address,
+      asset: this.identity.asset.contract,
+      disbursementId: id32,
+    });
+    const found =
+      indexed ?? (await this.d.vault.findDisbursed(id32, this.d.repo.work(d.id).fromBlock));
     if (!found?.txHash || found.blockNumber === null) return d;
     const receipt = await this.d.vault.inspect(found.txHash);
     if (

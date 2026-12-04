@@ -34,6 +34,10 @@ const schema = z.object({
   BUSINESS_VAULTS_ENABLED: flag,
   /** Opens registry admissions/active-vault reads. False closes them; frozen registered obligations remain inspectable. No global fallback. */
   VAULT_REGISTRY_ROUTING: flag,
+  /** INF-06: index vault recharges, payouts and withdrawals in the worker and let the vault service recover from the index. Off by default. */
+  CHAIN_INDEXER_ENABLED: flag,
+  /** First block to index per vault when it has no cursor yet: `{"<network>:<vaultAddress>": <block>}`. Absent = the head at the first pass. */
+  INDEXER_START_BLOCKS_JSON: z.string().optional(),
   /** Per-tenant/network defaults and exact tenant:network:vaultId:version overrides as `{"<tenantId>:<network>": Capability}`. A tenant without an entry has every operation disabled. */
   VAULT_TENANT_POLICIES_JSON: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),

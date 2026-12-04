@@ -8,6 +8,7 @@ import { DomainError } from "../../shared/errors.ts";
 import { LEGACY_TENANT_ID, TENANT_SCOPES, type TenantApiKeyInfo, type TenantId, type TenantScope } from "../../modules/tenants/ports.ts";
 import { registerSolanaRoutes } from "./solana-routes.ts";
 import { registerAccountRoutes } from "./accounts-routes.ts";
+import type { DepositDeclaration } from "../../modules/indexer/ports.ts";
 import { Throttle } from "../../modules/monitor/service.ts";
 import { QR_WEBHOOK_PREFIX, registerQrCollectRoutes } from "../../modules/qrcollect/routes.ts";
 import { QR_MOCK_PREFIX, registerQrMock } from "../../modules/qrsimple/routes.ts";
@@ -166,6 +167,44 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
   });
 
   registerVaultRoutes(app, ctx, { tenantOf, idemKey, send });
+
+  // ── INF-06: deposit declarations and the vault ledger, read from the durable chain index (operator only) ──
+
+  const indexerOf = () => {
+    if (!ctx.indexer) throw new DomainError("SERVICE_UNAVAILABLE", "chain indexer not enabled");
+    return ctx.indexer;
+  };
+  const depositView = (d: DepositDeclaration) => ({ ...d, amount: d.amount.toString() });
+  /** A declaration is a claim, never a credit: it counts only once the receipt, token, destination, amount and finality check out. */
+  app.post("/v1/vault/deposits", async (req, reply) => {
+    const body = z
+      .object({ network: z.string().min(1).max(40), vault: z.string(), asset: z.string().optional(), txHash: z.string(), amountAtomic: z.string() })
+      .strict()
+      .safeParse(req.body);
+    if (!body.success) throw new DomainError("INVALID_INPUT");
+    const d = await indexerOf().declareDeposit(body.data);
+    return send(reply, d.status === "DECLARED" ? 202 : 200, { deposit: depositView(d), credited: d.status === "VERIFIED" });
+  });
+  app.get<{ Params: { id: string } }>("/v1/vault/deposits/:id", async (req, reply) => {
+    const d = indexerOf().getDeclaration(req.params.id);
+    return send(reply, 200, { deposit: depositView(d), credited: d.status === "VERIFIED" });
+  });
+  /** Totals and recent events from the index: no chain access, no history scan. */
+  app.get("/v1/vault/ledger", async (req, reply) => {
+    const q = z.object({ network: z.string().min(1).max(40), vault: z.string(), asset: z.string().optional() }).safeParse(req.query);
+    if (!q.success) throw new DomainError("INVALID_INPUT");
+    const indexer = indexerOf();
+    const target = await indexer.target(q.data.network, q.data.vault, q.data.asset);
+    const s = indexer.summary(target);
+    const { recharged, disbursed, withdrawn, unexplainedOut } = s.totals;
+    return send(reply, 200, {
+      network: target.network, vault: target.vault, asset: target.asset,
+      totals: { recharged: recharged.toString(), disbursed: disbursed.toString(), withdrawn: withdrawn.toString(), unexplainedOut: unexplainedOut.toString() },
+      cursor: s.cursor ? { startBlock: s.cursor.startBlock.toString(), nextBlock: s.cursor.nextBlock.toString(), failures: s.cursor.failures, retryAt: s.cursor.retryAt } : null,
+      events: s.events.map((e) => ({ ...e, blockNumber: e.blockNumber.toString(), amount: e.amount.toString() })),
+      checkedAt: new Date().toISOString(), chainAccessed: false,
+    });
+  });
 
   app.get("/v1/relayer/status", async (_req, reply) => {
     const up = await ctx.relayer.health();

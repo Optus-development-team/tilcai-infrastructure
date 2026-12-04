@@ -6762,6 +6762,20 @@ Confirmé los cambios pendientes en el árbol de trabajo (el párrafo del límit
 
 Rama de INF-04 actualizada con `main` (INF-03 y INF-05 ya fusionados). Revisión frente a los criterios de #5: faltaban pruebas de backoff, cuota por vault y readiness con la bandera encendida, y el router no aislaba el fallo de un vault. Añadido el aislamiento por vault en `VaultRouter.processDue` y 2 pruebas nuevas (10 en `test/unit/inf-04-routing.test.ts`); 437/437, lint y typecheck limpios. Límites: `/v1/vault` sigue solo para el operador (INF-02), Stellar en el servicio global, política por tenant y red (no por vault individual), sin despliegue (INF-09/INF-10).
 
+## 2026-12-03T21:17:55Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-06-indexador-recuperacion
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> si continua con la issue de la mejor manera y has la pr para esa issue
+
+### Salida
+
+INF-06 (#7, responsable @SaulChoque, aquí como contribución) implementada en rama nueva apilada sobre INF-04: migración 14 aditiva (cursores, eventos indexados, declaraciones de depósito), `ChainIndexer` con cursor durable por red/activo/vault, lotes dentro de `maxLogRange`, timeout y backoff, dedupe por red+activo+vault+txHash+logIndex, finalidad por confirmaciones, detección de reorg, clasificación sin doble crédito (recarga/cobro/retiro), declaración de depósitos que no acredita sin verificar, recuperación de pagos vía índice fuera de la ventana de 24000 bloques, rutas de operador y paso del worker. Todo detrás de `CHAIN_INDEXER_ENABLED=false`. 450/450 pruebas (13 nuevas en `test/unit/inf-06-indexer.test.ts`), lint y typecheck limpios; 8 mutaciones rompen la suite. Límites: solo EVM, sin RPC real (cadena simulada), el cursor arranca en la cabecera salvo `INDEXER_START_BLOCKS_JSON`, un solo escáner, rutas solo para el operador (INF-02/INF-08).
+
 ## 2026-12-04T04:06:12Z · SaulChoque · Codex GPT-6
 
 - **Sesión:** n/d
@@ -6999,3 +7013,17 @@ Alineé **17 issues**: Infrastructure #4, #5, #7–#12 y #18; SDK #1–#4; Optip
 La PR incluye la matriz de evidencia y los límites: **INF-02 sigue pendiente para autorizar tenants en producción**, INF-11 implementa P2P e INF-12 la compra completa. No hice merge, cierre ni despliegue; falta revisión cruzada del candidato remoto antes de aceptarlo.
 
 El historial está registrado y `optipagos-plan.json` quedó fuera de los cambios.
+
+## 2026-12-04T06:04:26Z · SaulChoque · Claude Code (Sonnet 5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-06-indexador-recuperacion
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> genial, continua
+
+### Salida
+
+Al revisar el PR #20 (INF-02) para seguir con la issue #4 noté que dependía de un PR #19 (INF-06) que aparecía cerrado sin mergear. Encontré la causa: al mergear el PR #17 con `--delete-branch`, borré `feat/inf-04-ruteo-vaults`, que era la rama base de #19 — GitHub lo cerró automáticamente como efecto colateral, sin perder commits (la rama `feat/inf-06-indexador-recuperacion` seguía intacta). Lo repararé: recreé temporalmente la rama base para poder reabrir #19, lo reapunté a `main`, borré la rama temporal de nuevo, y fusioné `main` en `feat/inf-06-indexador-recuperacion` resolviendo los mismos conflictos de retiro de Stellar/vault global que en la rama de INF-02 (más un bucle muerto adicional en el descubrimiento de objetivos del indexador, ya sin `LEGACY_TENANT_ID`). Resultado: 457/457 pruebas, typecheck, lint, `git diff --check`, 5/5 Python y 5/5 evidencia Soroban en verde sobre el árbol fusionado. Falta: subir la rama, correr CI en GitHub, y una vez en verde, retomar el PR #20 (INF-02), que a su vez necesitará fusionar esta rama actualizada de INF-06 como su propia base.

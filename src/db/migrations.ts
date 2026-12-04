@@ -605,4 +605,56 @@ FROM ranked r
 WHERE NOT EXISTS (SELECT 1 FROM business_vaults v WHERE v.network = r.network AND lower(v.address) = r.address);
 `,
   },
+  {
+    // INF-06: durable chain index. Additive: cursors, indexed events and deposit declarations. Nothing reads it unless
+    // CHAIN_INDEXER_ENABLED is on, and no existing table changes.
+    id: 14,
+    sql: `
+CREATE TABLE chain_cursors (
+  network TEXT NOT NULL,
+  asset TEXT NOT NULL,
+  vault TEXT NOT NULL,
+  start_block INTEGER NOT NULL CHECK (start_block >= 0),
+  next_block INTEGER NOT NULL CHECK (next_block >= start_block),
+  last_hash TEXT,
+  failures INTEGER NOT NULL DEFAULT 0,
+  retry_at TEXT,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (network, asset, vault)
+);
+CREATE TABLE chain_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  network TEXT NOT NULL,
+  asset TEXT NOT NULL,
+  vault TEXT NOT NULL,
+  tx_hash TEXT NOT NULL,
+  log_index INTEGER NOT NULL CHECK (log_index >= 0),
+  block_number INTEGER NOT NULL CHECK (block_number >= 0),
+  block_hash TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('RECHARGE','PAYOUT','WITHDRAWAL','TRANSFER_OUT','TRANSFER_OUT_UNEXPLAINED')),
+  counterparty TEXT NOT NULL,
+  amount TEXT NOT NULL CHECK (amount NOT GLOB '*[^0-9]*' AND length(amount) > 0),
+  disbursement_id TEXT,
+  source TEXT NOT NULL CHECK (source IN ('SCAN','DECLARED')),
+  indexed_at TEXT NOT NULL,
+  UNIQUE (network, asset, vault, tx_hash, log_index)
+);
+CREATE INDEX ix_chain_events_totals ON chain_events(network, vault, asset, kind);
+CREATE INDEX ix_chain_events_block ON chain_events(network, vault, asset, block_number);
+CREATE INDEX ix_chain_events_disbursement ON chain_events(network, vault, asset, disbursement_id) WHERE disbursement_id IS NOT NULL;
+CREATE TABLE deposit_declarations (
+  id TEXT PRIMARY KEY NOT NULL,
+  network TEXT NOT NULL,
+  asset TEXT NOT NULL,
+  vault TEXT NOT NULL,
+  tx_hash TEXT NOT NULL,
+  amount TEXT NOT NULL CHECK (amount NOT GLOB '*[^0-9]*' AND length(amount) > 0),
+  status TEXT NOT NULL CHECK (status IN ('DECLARED','VERIFIED','REJECTED')),
+  reason TEXT,
+  declared_at TEXT NOT NULL,
+  resolved_at TEXT,
+  UNIQUE (network, asset, vault, tx_hash)
+);
+`,
+  },
 ];
