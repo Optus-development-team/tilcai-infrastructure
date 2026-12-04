@@ -11323,3 +11323,18 @@ Intercambié los números en saul-optipagos-lor: mainnet = +591 77379190 (`10443
 ### Salida
 
 Causa: el webhook de la app de Meta "optus" apuntaba a `api-optipagos.optus.lat`; `optus.lat` expiró el 1 de diciembre y la renovación automática dejó nameservers de Namecheap (sin Cloudflare), así que Meta no entregaba mensajes desde el 30 de noviembre. Con la aprobación del usuario, se cambió el callback a `https://api.optipagos.app/api/v1/webhooks/whatsapp` (verificado por Meta, mismos campos salvo `message_statuses`, que llega en `messages`). Verificado: mensajes entrantes procesados y respuestas `SENT` en mainnet y testnet. Pendiente: nameservers de `optus.lat`, rotar el verify token ([REDACTADO]) y publicar la app (dev_mode).
+
+## 2026-12-04T18:20:00Z · SaulChoque · Claude Code (Claude Opus 5.5)
+
+- **Sesión:** n/d
+- **Rama:** release/mainnet-pilot-2026-12-04
+- **Repositorios:** tilcai-infrastructure, optipagos-backend
+
+### Prompt
+
+> modifica la cuenta de whatsapp de optipagos OPTUS Aut para quitar el catalogo de productos
+> cuanto nos cuesta deployar un contrato sca en avalanche?
+
+### Salida
+
+Número OPTUS Aut (`1044392765419850`): `whatsapp_commerce_settings` pasó a `is_catalog_visible=false` e `is_cart_enabled=false` (verificado por lectura); el catálogo no se borró ni se desconectó. Costo SCA medido con `forge test --gas-report`: `createAccount` (clon EIP-1167 + `initialize`) 142.383 gas de ejecución, ~165k por transacción; `TilcaiAccountFactory` (incluye la implementación) 3.444.698 gas, ~3,7M con calldata, una sola vez. Con base fee 7,5 gwei y AVAX a 6,01 USD (4 dic 2026): ~0,0013 AVAX (~0,008 USD) por cuenta y ~0,028 AVAX (~0,17 USD) la factory.
