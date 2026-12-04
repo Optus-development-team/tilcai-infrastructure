@@ -11293,3 +11293,17 @@ Revisé estado de ramas, issues y servidores. Detecté que el vault de Optipagos
 ### Salida
 
 Fondeo detectado (vault 19.944 USDC, operador 0.3 AVAX). Relayer dedicado reactivado, despausado y con allowlist USDC + vault; `MAINNET_TRANSACTIONS_ENABLED=true` en `/srv/tilcai-mainnet`. Verificado: readiness transaccional 200, `operatorIsRelayer=true`, y desde el backend de Optipagos vault, FX mainnet y relayer accesibles. Un `docker restart` del relayer disparó el ciclo de su unidad systemd (~30 s fuera, sin transacciones en curso); documentado en el runbook. Sin desembolsos sintéticos: la primera operación real queda para la prueba por WhatsApp.
+
+## 2026-12-04T17:35:00Z · SaulChoque · Claude Code (Claude Opus 5.5)
+
+- **Sesión:** n/d
+- **Rama:** release/mainnet-pilot-2026-12-04
+- **Repositorios:** optipagos-backend, tilcai-infrastructure
+
+### Prompt
+
+> te conecte el mcp de whatsapp business, el numero con id 1044392765419850 sera el de mainnet y el de academa educandome el de testnet
+
+### Salida
+
+Intercambié los números en saul-optipagos-lor: mainnet = +591 77379190 (`1044392765419850`), testnet = +591 62981087 (`964536136746615`); respaldo del `.env` y backend recreado sano (tarjetas de medios subidas con ambos números). En la rama del backend se alinearon default de `MAINNET_WHATSAPP_PHONE_NUMBER_ID`, `.env.example`, README y fixtures de pruebas (59 pruebas afectadas, typecheck y lint en verde). La app de Meta que usa el backend es "optus" (865161305887418), con webhook `messages` activo; no se pudo leer qué WABAs están suscritas (el system user no tiene lectura del business), así que la entrega de mensajes del 62981087 queda por confirmar con un mensaje real. Runbook actualizado.

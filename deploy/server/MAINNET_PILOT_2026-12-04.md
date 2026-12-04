@@ -83,6 +83,13 @@ No se envió ningún desembolso sintético: la primera operación real es la com
 > levantarlo a los 10 s. Ocurrió una vez durante esta activación (~30 s sin relayer, sin
 > transacciones en curso; la red compartida y el volumen de Redis se conservaron).
 
+## Números de WhatsApp (17:37 UTC)
+
+Por decisión de producto: **mainnet = +591 77379190** (`1044392765419850`, "OPTUS Aut") y
+**testnet = +591 62981087** (`964536136746615`). Se intercambiaron en `/srv/optipagos/.env`
+(respaldo `backups/.env.before-number-swap-20261204`). Quien escribía al 77379190 ahora opera con
+dinero real y crea una billetera mainnet nueva; sus billeteras de prueba siguen en el 62981087.
+
 ## Operación
 
 ```sh
