@@ -9,6 +9,9 @@ import {
 import { createAppContext } from "../../src/app-context.ts";
 import { buildServer } from "../../src/apps/api/server.ts";
 import { loadEnv } from "../../src/config/env.ts";
+import { DomainError } from "../../src/shared/errors.ts";
+import { VaultRouter } from "../../src/modules/vault/router.ts";
+import { SqliteVaultRepository } from "../../src/modules/vault/repository.ts";
 import { vaultHarness } from "../support/vault-fakes.ts";
 const flows = JSON.parse(
   readFileSync(
@@ -27,8 +30,7 @@ function api() {
     }),
   );
   const h = vaultHarness({}, ctx.db);
-  ctx.vaults["eip155:43113"] = h.svc;
-  ctx.vault = h.svc;
+  ctx.vaultRouter = new VaultRouter({ repo: new SqliteVaultRepository(ctx.db), resolve: async (slot) => { if (slot.network !== h.svc.identity.asset.network) throw new DomainError("SERVICE_UNAVAILABLE"); return h.svc.identity; }, build: () => h.svc, log: ctx.log });
   const app = buildServer(ctx);
   const headers = {
     authorization: `Bearer ${KEY}`,

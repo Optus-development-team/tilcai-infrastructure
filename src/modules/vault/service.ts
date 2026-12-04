@@ -143,21 +143,24 @@ export class VaultDisbursementService {
         `vault ${operation} disabled`,
       );
   }
-  async status(): Promise<
+  async status(allowMissingSender = false): Promise<
     VaultStatus & {
-      relayer: string;
+      relayer: string | null;
       operatorIsRelayer: boolean;
       pendingAtomic: bigint;
     }
   > {
     const [status, relayer] = await Promise.all([
       this.d.vault.status(),
-      this.d.submitter.sender(),
+      this.d.submitter.sender().catch((error: unknown) => {
+        if (!allowMissingSender) throw error;
+        return null;
+      }),
     ]);
     return {
       ...status,
       relayer,
-      operatorIsRelayer: sameAddress(
+      operatorIsRelayer: relayer !== null && sameAddress(
         status.operator,
         relayer,
         this.identity.asset.family,
@@ -171,7 +174,7 @@ export class VaultDisbursementService {
   }
   async inspectStatus() {
     this.allow("INSPECT");
-    return this.status();
+    return this.status(true);
   }
   /** Identity and tenant come from the registry and authenticated caller, never from JSON. */
   async create(value: unknown, tenantId: string): Promise<VaultCreationResult> {
