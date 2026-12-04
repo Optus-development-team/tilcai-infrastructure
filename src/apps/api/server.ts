@@ -1,6 +1,7 @@
 import { registerFxRoutes } from "../../modules/fx/routes.ts";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { registerVaultRoutes } from "./vault-routes.ts";
+import { registerOnrampRoutes } from "../../modules/onramp/routes.ts";
 import { PasskeyFormatError } from "../../modules/accounts/evm/passkey.ts";
 import { z } from "zod";
 import type { AppContext } from "../../app-context.ts";
@@ -189,6 +190,7 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
   });
 
   registerVaultRoutes(app, ctx, { tenantOf, idemKey, send });
+  registerOnrampRoutes(app, ctx, { tenantOf, idemKey, send });
 
   // ── INF-06: deposit declarations and the vault ledger, read from the durable chain index (operator only) ──
 

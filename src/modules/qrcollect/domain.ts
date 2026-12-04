@@ -39,6 +39,12 @@ export interface ProviderPayment {
   payerBank: string | null;
   payerAccount: string | null;
   bankReference: string | null;
+  /**
+   * Only what the provider itself reported, for the onramp (INF-12), which never assumes them: ISO 4217 currency and the
+   * account the money landed in. Absent/null means the provider's answer did not carry it.
+   */
+  currency?: string | null;
+  beneficiaryAccount?: string | null;
 }
 
 export interface ProviderStatus {
@@ -57,6 +63,8 @@ export interface QrProvider {
   status(providerRef: string): Promise<ProviderStatus>;
   /** Absent when the provider has no cancel operation. */
   cancel?(providerRef: string): Promise<void>;
+  /** The account (or establishment) the QRs of this provider credit: what a payment must be compared with. Absent = unknown. */
+  beneficiaryAccount?(): string | null;
 }
 
 export type ProviderFailureKind = "network" | "timeout" | "auth" | "http" | "rejected" | "invalid-response" | "unsupported";

@@ -62,6 +62,11 @@ export class AtcProvider implements QrProvider {
     return Boolean(this.c.baseUrl && this.c.clientId && this.c.clientSecret);
   }
 
+  /** ATC credits the establishment enabled for this integrator. */
+  beneficiaryAccount(): string | null {
+    return Number.isInteger(this.c.establishmentId) && this.c.establishmentId > 0 ? String(this.c.establishmentId) : null;
+  }
+
   private url(path: string): string {
     return `${this.c.baseUrl.replace(/\/+$/, "")}/${path}`;
   }

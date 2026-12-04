@@ -67,6 +67,11 @@ export interface VaultDeps {
   tenantId?: string;
   /** INF-06: the durable chain index. A payout the node's search window no longer shows is found here first. */
   index?: DisbursedIndex;
+  /**
+   * USDC other operations hold on this physical vault without having a payout yet (INF-12 orders), leaving out the one
+   * whose payout is being admitted. Counted against the balance and the daily limit like a payout's own hold.
+   */
+  heldElsewhere?: (q: { tenantId: string; externalRef: string; identity: VaultIdentity }) => bigint;
   options: {
     pollMs: number;
     minConfirmations: number;
@@ -174,6 +179,18 @@ export class VaultDisbursementService {
         this.identity.asset,
       ),
     };
+  }
+  /** Throws unless this vault could admit a payment now (policy, mainnet gate): lets a caller refuse before taking a customer's money. */
+  assertAdmissible(): void {
+    this.allow("ADMIT");
+  }
+  /** The recipient as the vault stores and compares it. Throws `INVALID_INPUT` when it cannot be paid. */
+  normalizeRecipient(to: string): string {
+    try {
+      return this.d.vault.parseRecipient(to);
+    } catch {
+      throw new DomainError("INVALID_INPUT");
+    }
   }
   async inspectStatus() {
     this.allow("INSPECT");
@@ -290,12 +307,13 @@ export class VaultDisbursementService {
         if (!status.operatorIsRelayer)
           throw new DomainError("SERVICE_UNAVAILABLE");
         if (status.paused) throw new DomainError("PAUSED");
+        const held = pending + (this.d.heldElsewhere?.({ tenantId, externalRef: input.externalRef, identity: this.identity }) ?? 0n);
         if (
           amount > status.maxPerDisbursementAtomic ||
-          amount + pending > status.availableTodayAtomic
+          amount + held > status.availableTodayAtomic
         )
           throw new DomainError("PAYMENT_LIMIT");
-        if (amount + pending > status.balanceAtomic)
+        if (amount + held > status.balanceAtomic)
           throw new DomainError("BUDGET");
       });
       if (concurrent) return replay(concurrent);

@@ -75,6 +75,11 @@ export class VaultRouter {
     return this.serviceFor(d.vault, d.tenantId, mode);
   }
 
+  /** The service of an exact frozen identity (a quote's vault), also a retired one: it never re-resolves the active vault. */
+  forIdentity(identity: VaultIdentity, tenantId: string, mode: VaultMode = "full"): VaultDisbursementService {
+    return this.serviceFor(identity, tenantId, mode);
+  }
+
   mustGet(id: string, tenantId: string): VaultDisbursement {
     const d = this.d.repo.get(id);
     if (!d || d.tenantId !== tenantId) throw new DomainError("NOT_FOUND");

@@ -40,6 +40,13 @@ const schema = z.object({
   INDEXER_START_BLOCKS_JSON: z.string().optional(),
   /** Per-tenant/network defaults and exact tenant:network:vaultId:version overrides as `{"<tenantId>:<network>": Capability}`. A tenant without an entry has every operation disabled. */
   VAULT_TENANT_POLICIES_JSON: z.string().optional(),
+  /** INF-12: BOB→USDC quotes, orders and the worker that follows them. Off = the routes answer 503 and nothing is reserved or collected. */
+  ONRAMP_ENABLED: flag,
+  /** INF-12: send the vault payout when the bolivianos are verified. Off = a verified order waits, visible, and nothing is sent. */
+  ONRAMP_AUTO_DELIVERY: flag,
+  /** TilcAI service fee in basis points. Optipagos pays 0 unless another commercial fee was agreed expressly. */
+  ONRAMP_FEE_BPS: z.coerce.number().int().min(0).max(10000).default(0),
+  ONRAMP_QUOTE_TTL_SECONDS: z.coerce.number().int().min(300).max(3600).default(600),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 
   // FX market data is shared by mainnet and testnet, credentials stay server-side.

@@ -13,7 +13,7 @@ export * from "tilcai-core/monitor";
  * explicit. It belongs in tilcai-core/monitor: add it there in the next Core release and drop this extension.
  * These local declarations take precedence over the same names from `export *`.
  */
-export const MONITOR_EVENT_TYPES = [...CORE_MONITOR_EVENT_TYPES, "monitor.gap"] as const;
+export const MONITOR_EVENT_TYPES = [...CORE_MONITOR_EVENT_TYPES, "monitor.gap", "onramp.order_review", "onramp.delivery_stalled"] as const;
 export type MonitorEventType = (typeof MONITOR_EVENT_TYPES)[number];
 
 export interface NewMonitorEvent {
