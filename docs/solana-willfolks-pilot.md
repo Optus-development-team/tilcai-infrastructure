@@ -41,10 +41,10 @@ el fork. `SOLANA_DEVNET_X402_PLUGIN_ID` activa la comprobación de `/supported`.
 El tenant del piloto requiere cuota de cuentas y credencial con los scopes anteriores.
 La configuración de emisión pública requiere un camino estable entre el API y el relayer.
 
-El plugin x402 actual de BMS (ID `x402`) responde 200 en `/supported` y anuncia redes EVM
-y Stellar. Para habilitar x402 falta un facilitador SVM exact v2 que use el fork para patrocinio
-y envío, y validar verify y settle de una transferencia CPI originada en Squads. El API muestra
-por separado si el plugin anuncia SVM y si el servicio ha sido habilitado.
+El plugin general de BMS (ID `x402`) inicialmente anunciaba EVM y Stellar. El piloto incorpora
+ahora un facilitador SVM exact v2 separado con proxy supported/verify/settle y evidencia de
+liquidación desde Squads, detallados en «Facilitador x402 Devnet». Capabilities refleja el
+anuncio exact v2/SVM del plugin configurado. La rampa BOB y CCTP Solana siguen pendientes.
 
 ## Evidencia
 

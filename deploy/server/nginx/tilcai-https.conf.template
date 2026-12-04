@@ -1,0 +1,34 @@
+# Enable only after provisioning a trusted certificate for api.tilcai.com.
+# Requires /etc/nginx/conf.d/tilcai-logging.conf.
+# cloudflare-realip.conf must trust ONLY current https://www.cloudflare.com/ips/
+# networks, using set_real_ip_from, real_ip_header CF-Connecting-IP;
+# and real_ip_recursive on;. Restrict origin ingress to Cloudflare networks.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name api.tilcai.com;
+    server_tokens off;
+    access_log /var/log/nginx/tilcai.access.log tilcai;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        try_files $uri =404;
+    }
+    location / { return 308 https://api.tilcai.com$request_uri; }
+}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name api.tilcai.com;
+    server_tokens off;
+    ssl_certificate /etc/letsencrypt/live/api.tilcai.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.tilcai.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:TilcaiTLS:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+    include /etc/nginx/snippets/cloudflare-realip.conf;
+    access_log /var/log/nginx/tilcai.access.log tilcai;
+    error_log /var/log/nginx/tilcai.error.log warn;
+    include /etc/nginx/snippets/tilcai-proxy.conf;
+}

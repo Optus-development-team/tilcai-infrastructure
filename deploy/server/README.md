@@ -122,3 +122,199 @@ El [run de CI/CD 41662701112](https://github.com/TilcAI/tilcai-infrastructure/ac
 completó verify y deploy. La API activa quedó en `98a80e15e96562067a927804c9ed7f96da29a0a9`;
 el relayer conserva el digest anterior verificado con Monad. Tras el release completo,
 los tres contenedores quedaron healthy y el vault Monad volvió a responder HTTP 200.
+
+## Proxy público — 6 de noviembre de 2026
+
+La API está publicada en **https://api.tilcai.com**:
+
+```text
+Cliente HTTPS → Cloudflare → túnel cifrado saliente → Nginx 127.0.0.1:8880
+              → API 127.0.0.1:8787 → relayer y Redis internos
+```
+
+Se tomó como referencia Nginx y los backends en loopback de `saul-fexpo-lor`.
+Se usa Cloudflare Tunnel para conservar todos los puertos de aplicación en loopback,
+sin requerir entrada pública IPv6 ni certificado/renovación en el origen. TLS termina
+en Cloudflare y el túnel protege el transporte hasta el host; el salto HTTP restante
+es exclusivamente local. HTTP público redirige a HTTPS. La zona tiene SSL strict.
+No se publica Redis ni la administración del relayer como hostnames independientes.
+
+Túnel remoto `tilcai-infrastructure`: `24cfe4a4-7b55-4e20-8293-31c1532aec2b`.
+El CNAME proxied `api.tilcai.com` apunta a su hostname `cfargotunnel.com`.
+La configuración remota solo acepta ese hostname y termina con `http_status:404`.
+El dominio raíz no tiene una web configurada por esta implementación.
+
+### Archivos y servicio
+
+- `nginx/tilcai-logging.conf` → `/etc/nginx/conf.d/tilcai-logging.conf`.
+- `nginx/tilcai-proxy.conf` → `/etc/nginx/snippets/tilcai-proxy.conf`.
+- `nginx/tilcai-local.conf` → `/etc/nginx/sites-available/tilcai-local`, enlazado en
+  `sites-enabled`. Confía en CF-Connecting-IP únicamente desde el túnel en loopback.
+- `cloudflared.service` → `/etc/systemd/system/cloudflared.service`.
+  Servicio habilitado al arranque, usuario dedicado sin login, reinicio ante fallo,
+  filesystem protegido y sin capabilities. Binario del repositorio APT firmado de
+  Cloudflare; versión instalada `2026.10.7`.
+- Token fuera de Git en `/etc/cloudflared/tilcai-token`, permisos 640,
+  propietario `root:cloudflared`; directorio 750. No incluirlo en logs ni comandos
+  de diagnóstico. No aparece en argumentos del proceso.
+
+`nginx/tilcai-https.conf.template` es una alternativa de origen TLS directo,
+**no habilitada**; no es necesaria para este túnel. El sitio default de Nginx
+está deshabilitado. El despliegue de API conserva Nginx y cloudflared.
+
+`QR_PUBLIC_URL=https://api.tilcai.com` quedó configurado en `/srv/tilcai/.env`.
+Se respaldó el archivo en `backups/env-before-public-proxy-*`, se tomó el lock
+`.deploy.lock` y se recreó únicamente la API con su mismo SHA, esperando salud.
+Los callbacks nuevos usan el dominio estable; no se generaron QRs ni se probaron
+notificaciones bancarias reales. Los QRs previos pueden conservar su callback original.
+
+### Verificación y operación
+
+Pasaron `nginx -t`, readiness del túnel con cuatro conexiones y estado healthy
+reportado por Cloudflare. Desde HTTPS público: `/health` 200, `/v1/routes` 401 sin
+clave/con clave inválida y 200 con clave válida. HTTP redirige 301 a HTTPS.
+Se verificó TLS sin deshabilitar certificados y respuestas `no-store`/`nosniff`.
+Los logs de Nginx omiten queries y credenciales. Los tres contenedores están healthy.
+El resolver local conservó inicialmente una respuesta negativa anterior a crear
+el DNS; se comprobó también DNS público con 1.1.1.1 y HTTPS desde el servidor.
+
+```sh
+ssh -F ~/.ssh/config saul-tilcai-lor 'systemctl is-active nginx cloudflared'
+ssh -F ~/.ssh/config saul-tilcai-lor 'curl -fsS http://127.0.0.1:20241/ready'
+curl -fsS https://api.tilcai.com/health
+```
+
+Para retirar la publicación sin tocar contenedores: detener cloudflared y deshabilitar
+su servicio; el CNAME dejará de servir la API. Para volver, habilitar/iniciar el servicio.
+Las actualizaciones de token requieren instalarlo con los mismos permisos y reiniciar
+cloudflared. Los releases de API siguen gestionándose por el pipeline existente.
+
+### Correo: habilitado, destinos pendientes de verificación
+
+Se habilitó Email Routing y se instalaron sus registros MX, SPF y DKIM; antes no
+había registros DNS ni un proveedor de correo que desplazar. Se registraron los
+cuatro Gmail solicitados y Cloudflare envió los mensajes de verificación.
+
+Inicialmente Cloudflare rechazó las cuatro reglas con error 2054:
+`Destination address is not verified`. Durante la implementación se verificó el
+destino de Saúl y su regla se creó habilitada (ID `91b57cedd9f242e79dbc921a1795c071`).
+El 6 de noviembre se verificaron también los destinos de José y Jhamil y se
+crearon sus reglas habilitadas, confirmadas mediante lectura de la API:
+`4362364b3fa84d77a1f9300e7e12f0c2` (José) y
+`44fe0819151d44cf97a214501f79a536` (Jhamil).
+Solo Omar sigue pendiente de verificar su Gmail; su regla no se creó.
+No se comprobó entrega real ni se configuró envío SMTP.
+Los datos personales se omiten del repositorio público.
+
+Referencias: https://developers.cloudflare.com/tunnel/ y
+https://developers.cloudflare.com/email-routing/.
+
+## Entorno de desarrollo — Piloto Solana Devnet — 27 de noviembre de 2026
+
+Stack independiente en `/srv/tilcai-dev` con su propio Compose, secrets, base de datos
+y relayer dedicado a Solana Devnet. No comparte volúmenes, claves ni configuración con
+producción en `/srv/tilcai`.
+
+```text
+Cliente HTTPS → Cloudflare → túnel (mismo tilcai-infrastructure)
+             → Nginx 127.0.0.1:8880 (vhost api-dev.tilcai.com)
+             → API dev 127.0.0.1:8788 → relayer Solana + Redis internos
+```
+
+### Componentes
+
+| Servicio   | Imagen                                            | Puerto loopback |
+|------------|---------------------------------------------------|-----------------|
+| `redis`    | `redis:7-bookworm`                                | —               |
+| `relayer`  | `tilcai/oz-relayer:solana-2226ebc2`               | —               |
+| `tilcai`   | `tilcai/tilcai-api-dev:<SHA>`                     | 8788 → 8787     |
+
+La imagen de la API de dev se construye sobre la imagen de producción más reciente,
+reemplazando `node_modules` y fuentes pero conservando `tilcai-core` del build original.
+La imagen del relayer se transfirió desde `saul-bms` donde fue construida sobre el fork
+OpenZeppelin con soporte Solana.
+
+### Archivos
+
+- `/srv/tilcai-dev/compose.yml` — stack Docker Compose.
+- `/srv/tilcai-dev/secrets/api.env` — variables de la API dev (permisos 600).
+- `/srv/tilcai-dev/secrets/relayer.env` — API_KEY y KEYSTORE_PASSPHRASE del relayer.
+- `/srv/tilcai-dev/secrets/willfolks-pilot.json` — credenciales del tenant piloto.
+- `/srv/tilcai-dev/relayer-config/` — configuración del relayer Solana Devnet.
+- `/srv/tilcai-dev/relayer-config/keys/solana-devnet-signer.json` — keystore cifrado.
+- `/etc/nginx/sites-available/tilcai-dev-local` — vhost Nginx para `api-dev.tilcai.com`.
+
+### Red y firmante
+
+- **Red**: Solana Devnet (`solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`).
+- **Firmante**: `DkBcRLb2h3QYBJc9w7tZHbf9sxgoCNXRpZjnb7KVmRsN` (Ethereum keystore cifrado).
+- **USDC mint**: `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` (USDC Devnet).
+- **Proveedor de cuentas**: Squads v4 (`SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf`).
+
+### Cloudflare Tunnel
+
+El hostname `api-dev.tilcai.com` se añadió al mismo túnel `tilcai-infrastructure`
+(`24cfe4a4-7b55-4e20-8293-31c1532aec2b`) apuntando a `http://localhost:8880`.
+Cloudflare enruta por `server_name` de Nginx al vhost correcto. El CNAME proxied
+se creó en la zona `tilcai.com`.
+
+### Nginx
+
+El vhost solo permite las rutas del piloto Solana:
+
+```
+/health, /ready, /v1/auth/context,
+/v1/solana/capabilities, /v1/solana/ramp/preview,
+/v1/accounts/solana/issuances(/:id(/(submit|reconcile)))
+```
+
+Todas las demás rutas responden 404.
+
+### Diferencias con producción
+
+| Aspecto                    | Producción `/srv/tilcai`    | Dev `/srv/tilcai-dev`         |
+|----------------------------|-----------------------------|-------------------------------|
+| Puerto API                 | 8787                        | 8788                          |
+| Dominio                    | api.tilcai.com              | api-dev.tilcai.com            |
+| Relayer                    | EVM + Stellar               | Solo Solana Devnet            |
+| `MAINNET_TRANSACTIONS_ENABLED` | `false`                | `true`                        |
+| Redes en `/ready`          | EVM + Stellar (requeridas)  | EVM + Stellar (fallan, no bloqueante) |
+| Litestream                 | Configurado                 | No configurado                |
+| QR bancario                | Habilitado                  | No configurado                |
+
+> **Nota**: `/ready` reporta `ready: false` porque la API instancia las redes EVM y
+> Stellar con sus defaults pero el relayer dev solo tiene Solana. Esto no afecta al
+> piloto Solana, que opera independientemente de readiness.
+
+### Verificación
+
+```sh
+# Estado de los contenedores
+ssh saul-tilcai-lor 'cd /srv/tilcai-dev && docker compose ps'
+
+# Salud desde loopback
+curl -sS http://127.0.0.1:8788/health  # (dentro del servidor)
+
+# Salud desde HTTPS público
+curl -fsS https://api-dev.tilcai.com/health
+
+# Capabilities Solana (requiere API key del piloto)
+curl -sS -H "Authorization: Bearer <KEY>" https://api-dev.tilcai.com/v1/solana/capabilities
+```
+
+### Operación
+
+Para detener el entorno de dev sin afectar producción:
+
+```sh
+ssh saul-tilcai-lor 'cd /srv/tilcai-dev && docker compose down'
+```
+
+Para reconstruir la API dev con un nuevo commit:
+
+```sh
+ssh saul-tilcai-lor 'cd /srv/tilcai-dev && docker compose up -d --pull never --force-recreate tilcai'
+```
+
+No se configura Litestream ni respaldo automático para la base dev. No se habilitan
+pagos blockchain mainnet. El firmante Solana Devnet no debe usarse en mainnet.

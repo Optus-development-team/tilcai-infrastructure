@@ -9,6 +9,8 @@
 
 Backend e infraestructura de TilcAI: gateway, rieles de pago (x402 sobre Stellar y USDC crosschain con Circle CCTP V2), vault de desembolsos en Avalanche, cobro con QR Simple (mock), eventos para el tablero de monitorización, integración con el OpenZeppelin Relayer y, por fases, cuentas abstractas, paymasters, ERC-8004, MCP y A2A.
 
+Guías detalladas en [`docs/`](docs/README.md): [organización y archivos](docs/organizacion-del-proyecto.md), [API y endpoints](docs/api-endpoints.md) y [redes, capacidades y nivel de realización](docs/redes-y-capacidades.md).
+
 Plan y arquitectura completos: [`documentation/TILCAI_PLAN_ARQUITECTURA_BACKEND_INFRA_2026-10-02.md`](https://github.com/TilcAI/documentation/blob/main/TILCAI_PLAN_ARQUITECTURA_BACKEND_INFRA_2026-10-02.md).
 
 > **Mainnet: pagos crosschain habilitados, sin auditoría.** Una instancia con `TILCAI_ENV=mainnet`
