@@ -11230,3 +11230,22 @@ Push realizado a `origin/main`. Se conservaron tus cambios y los dos commits ent
 Validación: 324 tests unitarios, 5 Python y 5 TTL, typecheck, lint y comprobaciones de rutas correctos.
 
 Notion sincronizado: [organización](https://app.notion.com/p/4292dc79a42581f6b3c0c6ffd796bcf7), [API](https://app.notion.com/p/4292dc79a4258116949fe76201bb0b13) y [redes](https://app.notion.com/p/4292dc79a425813c9e39cb7ae924495c).
+
+## 2026-12-04T16:31:30Z · SaulChoque · Claude Code (claude-sonnet-5)
+
+- **Sesión:** n/d
+- **Rama:** main
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> corrige las observaciones observadas en este comentario de la PR https://github.com/TilcAI/tilcai-infrastructure/pull/76#issuecomment-7416375269 y comenta los cambios hechos y solicita una revision
+> cambia al branch que corresponda
+
+### Salida
+
+Cambié a `main` (cabeza de la PR #76). Hice merge de `upstream/main` (2 commits de diferencia, sin conflictos reales; `AGENT_HISTORY.md` resolvió por `merge=union`). Confirmé con el usuario no dividir la PR en 6 (INF-01 a INF-06) porque cada entrega ya se revisó y fusionó por separado contra `main` del fork (#13, #14, #15, #16, #17, #19, #20); se documentó esa decisión en la descripción de la PR en vez de dividirla.
+
+Reescribí título y descripción de la PR #76 para reflejar el alcance real (INF-00 a INF-06 sobre Core 0.3.0) en vez de "pin verified Core 0.2.0". Actualicé `docs/CORE_INTEGRATION.md` de la referencia `0.2.0` a `0.3.0`. Verifiqué el árbol fusionado: typecheck y lint limpios, 464/464 pruebas unitarias. Hice push a `origin/main` (confirmado con el usuario por tratarse de la cabeza de la PR) y disparé manualmente `ci-cd.yml` sobre el commit final (`b001d98`) porque la PR no tenía ninguna corrida: [run 47376066202](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/47376066202), jobs `offline` y `verify` en verde, 469/469 pruebas.
+
+Publiqué un [comentario](https://github.com/TilcAI/tilcai-infrastructure/pull/76#issuecomment-7417548361) resumiendo las correcciones y solicitando revisión a @JHAMILCALI. Quedan fuera de este repositorio, solo anotados: `tilcai-sdk` sigue fijando Core 0.2.0, y `docs/mvp-avalanche-contracts.md`/`README.md` de `tilcai-core` sin sincronizar con v2.
