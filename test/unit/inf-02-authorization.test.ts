@@ -18,7 +18,7 @@ import { VaultDisbursementService } from "../../src/modules/vault/service.ts";
 import type { Hex } from "../../src/shared/hex.ts";
 import { FakeClock } from "../support/fakes.ts";
 import { FakeChain } from "../support/fake-chain.ts";
-import { BUYER, ENABLED_VAULT_POLICY, FakeVault, FakeVaultSubmitter, vaultHarness } from "../support/vault-fakes.ts";
+import { BUYER, ENABLED_VAULT_POLICY, FakeVault, FakeVaultSubmitter } from "../support/vault-fakes.ts";
 
 // INF-02 · autorización de la frontera API del vault: scopes de Core, propiedad por tenant, 403/404 sin revelar recursos
 // ajenos y acceso legacy. Cadena y relayer son dobles; direcciones sintéticas.
@@ -206,20 +206,15 @@ test("un tenant sin vault registrado no cae al vault global ni al de otro; sin r
   assert.equal((await w.call(orphan.key, "GET", `/v1/vault/ledger?network=${fuji.id}&vault=${ADDRESS(0x01)}`)).statusCode, 404);
   assert.equal(w.chain(ADDRESS(0x01)).submitter.submits.length, 0, "el vault global/legacy no se tocó");
 
-  // Routing apagado: solo existe el vault global y un tenant no cae en él.
+  // Routing apagado: la beta no compone ningún vault global (INF-04); nadie entra, ni siquiera la clave legacy.
   const ctx = createAppContext("api", loadEnv({ DATABASE_PATH: ":memory:", LOG_LEVEL: "fatal", TILCAI_API_KEYS: LEGACY_KEY }));
   const app = buildServer(ctx);
   t.after(async () => { await app.close(); ctx.resources.stop(); ctx.db.close(); });
-  assert.equal(ctx.vaultRouter, null);
-  const h = vaultHarness({}, ctx.db);
-  ctx.vaults[fuji.id] = h.svc;
-  ctx.vault = h.svc;
   const tenant = await ctx.tenants.createTenant({ name: "No routing" });
   const issued = await ctx.tenants.issueKey(tenant.id, { label: "k", scopes: BOTH });
   const get = (key: string) => app.inject({ method: "GET", url: `/v1/vault?network=${fuji.id}`, headers: { authorization: `Bearer ${key}` } });
-  assert.equal((await get(issued.key)).statusCode, 503, "sin routing el tenant no llega al vault global");
-  assert.equal((await get(LEGACY_KEY)).statusCode, 200, "la clave antigua sigue operando el vault de siempre");
-  assert.equal(h.submitter.submits.length, 0);
+  assert.equal((await get(issued.key)).statusCode, 503, "sin routing nadie llega a ningún vault");
+  assert.equal((await get(LEGACY_KEY)).statusCode, 503, "sin routing la clave legacy tampoco tiene vault global al que caer");
 });
 
 test("suspensión, revocación y credencial desconocida cierran el vault: 401, sin llegar a ningún recurso", async (t) => {

@@ -222,8 +222,6 @@ test("INF-00 finalidad: el criterio documentado coincide con la configuración p
   assert.equal(env.EVM_MIN_CONFIRMATIONS_MAINNET, f.evm.default);
   const example = readFileSync(new URL("../../.env.example", import.meta.url), "utf8");
   for (const name of f.evm.variables) assert.match(example, new RegExp(`^${name}=${f.evm.default}$`, "m"), `${name} en .env.example`);
-  // Stellar no se puede ejercitar sin Soroban: se fija el valor en el código.
-  const ctx = readFileSync(new URL("../../src/app-context.ts", import.meta.url), "utf8");
-  assert.match(ctx, new RegExp(`minConfirmations: ${f.stellar.fixed} \\}`), "Stellar: minConfirmations fijo");
+  // Stellar is archived and is not composed by the beta runtime.
   assert.equal(f.verifiedOnInstance, false, "la instancia real no se ha leído");
 });

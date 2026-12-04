@@ -30,15 +30,15 @@ const schema = z.object({
   TILCAI_ENV: z.enum(["testnet", "mainnet"]).default("testnet"),
   /** Second, explicit switch: a mainnet process is read-only (quotes, status) until this is true. */
   MAINNET_TRANSACTIONS_ENABLED: flag,
-  /** Optional registry import only; never enables a payment capability. */
+  /** Retired global import switch; ignored by the beta composition root. */
   BUSINESS_VAULTS_ENABLED: flag,
-  /** INF-04: pick EVM vault services by the tenant's registry identity instead of the global per-network vault. Off by default. */
+  /** Opens registry admissions/active-vault reads. False closes them; frozen registered obligations remain inspectable. No global fallback. */
   VAULT_REGISTRY_ROUTING: flag,
   /** INF-06: index vault recharges, payouts and withdrawals in the worker and let the vault service recover from the index. Off by default. */
   CHAIN_INDEXER_ENABLED: flag,
   /** First block to index per vault when it has no cursor yet: `{"<network>:<vaultAddress>": <block>}`. Absent = the head at the first pass. */
   INDEXER_START_BLOCKS_JSON: z.string().optional(),
-  /** Per-tenant vault capabilities as `{"<tenantId>:<network>": Capability}`. A tenant without an entry has every operation disabled. */
+  /** Per-tenant/network defaults and exact tenant:network:vaultId:version overrides as `{"<tenantId>:<network>": Capability}`. A tenant without an entry has every operation disabled. */
   VAULT_TENANT_POLICIES_JSON: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 
@@ -246,19 +246,13 @@ const checked = schema.superRefine((env, ctx) => {
   need(!env.QR_MOCK_ENABLED || Boolean(env.QR_MOCK_EMAIL), "QR_MOCK_EMAIL", "required with QR_MOCK_ENABLED");
   need(!env.QR_MOCK_ENABLED || env.QR_MOCK_PASSWORD.length >= 8, "QR_MOCK_PASSWORD", "8+ characters with QR_MOCK_ENABLED");
   if (env.TILCAI_ENV === "mainnet") {
-    // What a mainnet process cannot run without: its own state, a relayer for each chain, the
-    // gasless router and production endpoints.
+    // Beta needs isolated state and an EVM relayer/RPC; Stellar and CCTP are not prerequisites.
     const required: Array<[keyof Env, string]> = [
       ["DATABASE_PATH_MAINNET", env.DATABASE_PATH_MAINNET],
       ["RELAYER_URL_MAINNET", env.RELAYER_URL_MAINNET],
       ["RELAYER_API_KEY_MAINNET", env.RELAYER_API_KEY_MAINNET],
       ["RELAYER_AVALANCHE_MAINNET_ID", env.RELAYER_AVALANCHE_MAINNET_ID],
-      ["RELAYER_STELLAR_MAINNET_ID", env.RELAYER_STELLAR_MAINNET_ID],
-      ["CCTP_ROUTER_AVALANCHE_MAINNET", env.CCTP_ROUTER_AVALANCHE_MAINNET],
-      ["STELLAR_SIMULATION_SOURCE_MAINNET", env.STELLAR_SIMULATION_SOURCE_MAINNET],
       ["RPC_AVALANCHE_MAINNET", env.RPC_AVALANCHE_MAINNET],
-      ["RPC_STELLAR_MAINNET", env.RPC_STELLAR_MAINNET],
-      ["HORIZON_STELLAR_MAINNET", env.HORIZON_STELLAR_MAINNET],
     ];
     for (const [path, value] of required) need(Boolean(value), path, "required in mainnet");
     // Everything else is a feature that stays off until its contract is deployed and verified:
