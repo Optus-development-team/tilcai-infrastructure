@@ -64,6 +64,25 @@ Límites efectivos: vault on-chain 100 USDC por desembolso y 500 USDC diarios; O
 - QR real Bs 0,10 con la clave del tenant: emitido (Baneco), idempotente, consultado y cancelado.
 - Desde el contenedor de Optipagos: `/health` mainnet y relayer 8084 alcanzables por el túnel.
 
+## Activación (13:22 America/La_Paz)
+
+Fondeo observado en cadena: vault 19.944 USDC, operador 0.3 AVAX. Se reinició el relayer
+dedicado para salir de `system_disabled` (estaba deshabilitado por saldo), se aplicó por API
+`paused:false` y la allowlist USDC + vault (la configuración vive en Redis; el `config.json` en
+disco se alineó igual) y se pasó `MAINNET_TRANSACTIONS_ENABLED=true` en `/srv/tilcai-mainnet`.
+
+Comprobado después: `/health` `transactionsEnabled=true`, `/ready?mode=transactional` 200,
+`operatorIsRelayer=true`, saldo 19.944 USDC; desde el contenedor de Optipagos responden vault,
+FX mainnet y relayer (no pausado). `GET /v1/vault` muestra la política en modo inspección
+(admisión apagada por diseño); `POST /v1/vault/disbursements` usa la política completa del tenant.
+No se envió ningún desembolso sintético: la primera operación real es la compra de prueba.
+
+> El relayer dedicado lo gestiona `tilcai-optipagos-relayer.service` (systemd). Reiniciarlo con
+> `systemctl restart tilcai-optipagos-relayer`, **no** con `docker restart`: la unidad trata la
+> salida del contenedor como fallo, baja el stack, borra `/run/tilcai-optipagos` y vuelve a
+> levantarlo a los 10 s. Ocurrió una vez durante esta activación (~30 s sin relayer, sin
+> transacciones en curso; la red compartida y el volumen de Redis se conservaron).
+
 ## Operación
 
 ```sh

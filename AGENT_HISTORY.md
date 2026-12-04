@@ -11249,3 +11249,47 @@ Cambié a `main` (cabeza de la PR #76). Hice merge de `upstream/main` (2 commits
 Reescribí título y descripción de la PR #76 para reflejar el alcance real (INF-00 a INF-06 sobre Core 0.3.0) en vez de "pin verified Core 0.2.0". Actualicé `docs/CORE_INTEGRATION.md` de la referencia `0.2.0` a `0.3.0`. Verifiqué el árbol fusionado: typecheck y lint limpios, 464/464 pruebas unitarias. Hice push a `origin/main` (confirmado con el usuario por tratarse de la cabeza de la PR) y disparé manualmente `ci-cd.yml` sobre el commit final (`b001d98`) porque la PR no tenía ninguna corrida: [run 47376066202](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/47376066202), jobs `offline` y `verify` en verde, 469/469 pruebas.
 
 Publiqué un [comentario](https://github.com/TilcAI/tilcai-infrastructure/pull/76#issuecomment-7417548361) resumiendo las correcciones y solicitando revisión a @JHAMILCALI. Quedan fuera de este repositorio, solo anotados: `tilcai-sdk` sigue fijando Core 0.2.0, y `docs/mvp-avalanche-contracts.md`/`README.md` de `tilcai-core` sin sincronizar con v2.
+
+## 2026-12-04T16:41:00Z · SaulChoque · Claude Code (Claude Opus 5.5)
+
+- **Sesión:** n/d
+- **Rama:** release/mainnet-pilot-2026-12-04
+- **Repositorios:** tilcai-infrastructure, optipagos-backend (servidores saul-tilcai-lor y saul-optipagos-lor)
+
+### Prompt
+
+> actualmente tenemos el siguiente plan de implementacion en mainnet para optipagos '[tabla de pasos INF/SDK/OP con enlaces a issues]' pero las fechas no alcanzaran para terminar el despliegue para hoy a las 4pm, dejaremos la complecion y continuacion del milestone para el lunes de la siguiente semana y hoy necesitamos unas pruebas en mainnet (ya tenemos el vault de optipagos, modificaciones en el sdk, core) la funcion principal sera la compra de dolares BOB - USDC y el envio entre billeteras, puedes realizar las modificaciones necesarias para tener este flujo operativo con el numero de produccion en una rama aparte, asi como actualizar las instancias de saul-tilcai-lor y saul-optipagos-lor
+
+### Salida
+
+Revisé estado de ramas, issues y servidores. Detecté que el vault de Optipagos en C-Chain tenía 0 USDC y su operador 0 AVAX, y que `/srv/tilcai` es testnet. Pregunté fondeo, ubicación de la instancia mainnet y topes; el usuario eligió fondear él mismo y crear un stack nuevo `/srv/tilcai-mainnet`, y pidió aclarar los topes.
+
+## 2026-12-04T17:00:00Z · SaulChoque · Claude Code (Claude Opus 5.5)
+
+- **Sesión:** n/d
+- **Rama:** release/mainnet-pilot-2026-12-04
+- **Repositorios:** tilcai-infrastructure, optipagos-backend (servidores saul-tilcai-lor y saul-optipagos-lor)
+
+### Prompt
+
+> compra de 10 a 100 Bs y envios de <=5 USDC
+
+### Salida
+
+- **tilcai-infrastructure** (rama `release/mainnet-pilot-2026-12-04`, sin cambios de código): imagen de `main` a840b0c construida localmente con Core 0.3.0 (tarball verificado por integridad del lockfile) y desplegada como `/srv/tilcai-mainnet` (TILCAI_ENV=mainnet, loopback 18787, base propia) junto al relayer dedicado `optipagos-c-chain-mainnet`. Tenant Optipagos y clave scoped creados; vault `0x9ccB…35Fd` verificado on-chain (`OPTIPAGOS_VAULT_VERIFIED`) y registrado; `VAULT_REGISTRY_ROUTING=true` con política del tenant sin reenvío automático. Smoke QR real Bs 0,10 (emitido, idempotente, cancelado). Runbook `deploy/server/MAINNET_PILOT_2026-12-04.md` y compose versionado. `/srv/tilcai` testnet intacto.
+- **optipagos-backend** (rama `release/mainnet-pilot-2026-12-04`): merge de PR #59/#60; cliente `tilcai-payments-v2` para el vault mainnet (solo SETTLED acredita); `MAINNET_RELAYER_URL/API_KEY` para el relayer dedicado; sin fallback al vault de Fuji. Lint, typecheck y 605 pruebas en verde. Desplegado 8387bc4 en saul-optipagos-lor con mainnet habilitado (número 964536136746615, compra 10–100 Bs, envío ≤5 USDC, diario 20, primer envío ≤5). Túnel SSH ampliado (18787, 8084).
+- Pendiente: fondeo del vault/operador; luego reinicio del relayer dedicado (deshabilitado por saldo), allowlist y `MAINNET_TRANSACTIONS_ENABLED=true`. Notion no se actualizó: el workspace agotó su cupo de bloques (403 restricted_resource).
+
+## 2026-12-04T17:21:44Z · SaulChoque · Claude Code (Claude Opus 5.5)
+
+- **Sesión:** n/d
+- **Rama:** release/mainnet-pilot-2026-12-04
+- **Repositorios:** tilcai-infrastructure, optipagos-backend
+
+### Prompt
+
+> [continuación automática del prompt anterior al detectarse el fondeo del vault y del operador]
+
+### Salida
+
+Fondeo detectado (vault 19.944 USDC, operador 0.3 AVAX). Relayer dedicado reactivado, despausado y con allowlist USDC + vault; `MAINNET_TRANSACTIONS_ENABLED=true` en `/srv/tilcai-mainnet`. Verificado: readiness transaccional 200, `operatorIsRelayer=true`, y desde el backend de Optipagos vault, FX mainnet y relayer accesibles. Un `docker restart` del relayer disparó el ciclo de su unidad systemd (~30 s fuera, sin transacciones en curso); documentado en el runbook. Sin desembolsos sintéticos: la primera operación real queda para la prueba por WhatsApp.
