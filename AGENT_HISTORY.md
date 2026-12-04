@@ -11338,3 +11338,17 @@ Causa: el webhook de la app de Meta "optus" apuntaba a `api-optipagos.optus.lat`
 ### Salida
 
 Número OPTUS Aut (`1044392765419850`): `whatsapp_commerce_settings` pasó a `is_catalog_visible=false` e `is_cart_enabled=false` (verificado por lectura); el catálogo no se borró ni se desconectó. Costo SCA medido con `forge test --gas-report`: `createAccount` (clon EIP-1167 + `initialize`) 142.383 gas de ejecución, ~165k por transacción; `TilcaiAccountFactory` (incluye la implementación) 3.444.698 gas, ~3,7M con calldata, una sola vez. Con base fee 7,5 gwei y AVAX a 6,01 USD (4 dic 2026): ~0,0013 AVAX (~0,008 USD) por cuenta y ~0,028 AVAX (~0,17 USD) la factory.
+
+## 2026-12-04T18:45:00Z · SaulChoque · Claude Code (Claude Opus 5.5)
+
+- **Sesión:** n/d
+- **Rama:** release/mainnet-pilot-2026-12-04
+- **Repositorios:** tilcai-infrastructure, optipagos-backend
+
+### Prompt
+
+> Siguiendo con el plan si depositasemos los ahorros de los usuarios inmediatamente en aave cuanto nos costaria en fees y gas?
+
+### Salida
+
+Simulación en fork local de Avalanche mainnet (anvil), Aave V3 USDC nativo: approve 55.785 gas (una vez), primer supply 252.461, siguientes 176.759, withdraw ~189.600. Reserva: tasa de depósito 3,80 % APR (ya neta del reserve factor 10 %), utilización ~90 %, supply cap 90 M USDC. Sin comisión de depósito/retiro en Aave. A 7,5 gwei y 6,01 USD/AVAX: ~0,008 USD por depósito y ~0,009 USD por retiro por usuario; con depósitos agrupados en un pool, el costo es por lote y no por usuario. Sin cambios de código ni de infraestructura.
