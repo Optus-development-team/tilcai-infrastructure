@@ -1,6 +1,10 @@
+import Fastify, { type FastifyRequest } from "fastify";
+import { registerVaultRoutes } from "../../src/apps/api/vault-routes.ts";
+import { startWorker } from "../../src/apps/worker/loop.ts";
+import { ViemVault } from "../../src/modules/vault/adapters/evm.ts";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { parseVaultDisburseInput, type VaultIdentity } from "tilcai-core/vault";
+import { parseVaultDisburseInput, type VaultDisbursement, type VaultIdentity } from "tilcai-core/vault";
 import { createAppContext } from "../../src/app-context.ts";
 import { buildServer } from "../../src/apps/api/server.ts";
 import { loadEnv } from "../../src/config/env.ts";
@@ -17,7 +21,7 @@ import { VaultRouter, type VaultMode } from "../../src/modules/vault/router.ts";
 import { ReadOnlyVaultSubmitter } from "../../src/modules/vault/read-only-submitter.ts";
 import { DISABLED_VAULT_POLICY, VaultDisbursementService } from "../../src/modules/vault/service.ts";
 import { FakeClock } from "../support/fakes.ts";
-import { BUYER, ENABLED_VAULT_POLICY, FakeVault, FakeVaultSubmitter } from "../support/vault-fakes.ts";
+import { BUYER, ENABLED_VAULT_POLICY, FakeVault, FakeVaultSubmitter, vaultHarness, vaultRequest } from "../support/vault-fakes.ts";
 
 // INF-04 · enrutado del vault por identidad completa (tenant/vaultId/versión/dirección/activo) con dobles de cadena y relayer.
 // Direcciones sintéticas: ningún vault real ni fondos.
@@ -69,7 +73,7 @@ async function world(t: TestContext, opts: { relayer?: boolean; policy?: typeof 
     return (await svc.create(request(id, key, ref), tenantId)).disbursement;
   };
   const cycle = async () => { clock.advance(61_000); return router.processDue(); };
-  return { db, clock, registry, router, t1, t2, register, identity, admit, cycle, chain, built, request, slot };
+  return { db, clock, tenants, registry, router, t1, t2, register, identity, admit, cycle, chain, built, request, slot };
 }
 
 test("un tenant sin vault en el registro no cae en el vault de otro: se rechaza sin construir ningún servicio", async (t) => {
@@ -278,7 +282,7 @@ test("un vault con la cadena caída no frena a los demás; reintenta tras su bac
   for (const d of many) assert.equal(w.router.mustGet(d.id, w.t1).status, "SETTLED", "se recupera sin intervención");
 });
 
-test("la bandera encendida no cambia la composición ni la disponibilidad: mismos servicios globales y mismo /ready", async (t) => {
+test("la bandera de admisión nunca restaura globals ni agrega requisitos Stellar al readiness", async (t) => {
   const mk = (flag: boolean) => {
     const ctx = createAppContext("api", loadEnv({ DATABASE_PATH: ":memory:", LOG_LEVEL: "fatal", TILCAI_API_KEYS: "clave-de-servicio-de-prueba", ...(flag ? { VAULT_REGISTRY_ROUTING: "true" } : {}) }));
     const app = buildServer(ctx);
@@ -287,9 +291,9 @@ test("la bandera encendida no cambia la composición ni la disponibilidad: mismo
   };
   const off = mk(false);
   const on = mk(true);
-  assert.equal(off.ctx.vaultRouter, null);
+  assert.ok(off.ctx.vaultRouter, "routing disabled never restores a global service");
   assert.ok(on.ctx.vaultRouter);
-  assert.deepEqual(Object.keys(on.ctx.vaults).sort(), Object.keys(off.ctx.vaults).sort(), "los servicios globales EVM/Stellar no cambian");
+  assert.deepEqual(Object.keys(on.ctx.vaults).sort(), Object.keys(off.ctx.vaults).sort(), "ningún modo compone servicios globales");
   assert.equal(Boolean(on.ctx.vault), Boolean(off.ctx.vault));
   const strip = (b: { checks?: unknown }) => JSON.stringify(b.checks ?? b);
   const a = await off.app.inject({ method: "GET", url: "/ready" });
@@ -297,4 +301,179 @@ test("la bandera encendida no cambia la composición ni la disponibilidad: mismo
   assert.equal(b.statusCode, a.statusCode);
   assert.equal(strip(b.json()), strip(a.json()));
   assert.equal((await on.app.inject({ method: "GET", url: "/health" })).statusCode, (await off.app.inject({ method: "GET", url: "/health" })).statusCode);
+});
+
+
+test("GET del vault con runtime real sin submitter lee cadena sin pedir sender", async (t) => {
+  const ctx = createAppContext("api", loadEnv({ DATABASE_PATH: ":memory:", LOG_LEVEL: "fatal", TILCAI_API_KEYS: "test-key", VAULT_REGISTRY_ROUTING: "true", VAULT_TENANT_POLICIES_JSON: JSON.stringify({ [`${LEGACY_TENANT_ID}:${fuji.id}`]: ENABLED_VAULT_POLICY }) }));
+  const app = buildServer(ctx);
+  t.after(async () => { await app.close(); ctx.resources.stop(); ctx.db.close(); });
+  await new SqliteBusinessVaultAdmin(ctx.db).addVault({ tenantId: LEGACY_TENANT_ID, environment: "testnet", network: fuji.id, assetId: ASSET_ID, address: ADDRESS(0xa1), evidence: EVIDENCE });
+  t.mock.method(ViemVault.prototype, "status", () => new FakeVault(ADDRESS(0xa1)).status());
+  const response = await app.inject({ method: "GET", url: `/v1/vault?network=${fuji.id}`, headers: { authorization: "Bearer test-key" } });
+  assert.equal(response.statusCode, 200, response.body);
+  assert.equal(response.json().snapshot.relayer, null);
+  assert.equal(response.json().policy.submissionEnabled, false);
+});
+
+test("políticas reales distinguen versiones del vault del mismo tenant y red", async (t) => {
+  const closed = { ...ENABLED_VAULT_POLICY, admissionEnabled: false, submissionEnabled: false, resubmissionEnabled: false };
+  // Identity is deterministic for this registry slot.
+  const seed = await world(t);
+  await seed.register(LEGACY_TENANT_ID, 0xa1);
+  const id = await seed.identity(LEGACY_TENANT_ID);
+  const policies = { [`${LEGACY_TENANT_ID}:${fuji.id}`]: ENABLED_VAULT_POLICY, [`${LEGACY_TENANT_ID}:${fuji.id}:${id.vaultId}:1`]: closed };
+  const ctx = createAppContext("api", loadEnv({ DATABASE_PATH: ":memory:", LOG_LEVEL: "fatal", RELAYER_API_KEY: "fixture", VAULT_REGISTRY_ROUTING: "true", VAULT_TENANT_POLICIES_JSON: JSON.stringify(policies) }));
+  t.after(() => { ctx.resources.stop(); ctx.db.close(); });
+  const registry = new SqliteBusinessVaultAdmin(ctx.db);
+  const v1 = await registry.addVault({ ...seed.slot(LEGACY_TENANT_ID), address: ADDRESS(0xa1), evidence: EVIDENCE });
+  const old = await ctx.vaultRouter!.forAdmission(LEGACY_TENANT_ID, id.asset);
+  assert.equal(old.policy.submissionEnabled, false);
+  assert.equal(old.policy.inspectionEnabled, true);
+  await registry.retireVault(v1.id);
+  await registry.addVault({ ...seed.slot(LEGACY_TENANT_ID), address: ADDRESS(0xa2), evidence: EVIDENCE });
+  const fresh = await ctx.vaultRouter!.forAdmission(LEGACY_TENANT_ID, id.asset);
+  assert.equal(fresh.policy.submissionEnabled, true);
+  assert.equal(old.policy.resubmissionEnabled, false);
+});
+
+test("beta rechaza Stellar y CCTP sin componer ni enviar por el servicio global", async (t) => {
+  const ctx = createAppContext("api", loadEnv({ DATABASE_PATH: ":memory:", LOG_LEVEL: "fatal", TILCAI_API_KEYS: "test-key", VAULT_REGISTRY_ROUTING: "true", RELAYER_API_KEY: "fixture" }));
+  const app = buildServer(ctx);
+  t.after(async () => { await app.close(); ctx.resources.stop(); ctx.db.close(); });
+  const headers = { authorization: "Bearer test-key", "idempotency-key": "stellar-fixture" };
+  assert.equal(ctx.crosschain, null);
+  assert.deepEqual(ctx.vaults, {});
+  assert.equal(ctx.vault, null);
+  const status = await app.inject({ url: "/v1/vault?network=stellar:testnet", headers });
+  assert.equal(status.statusCode, 422);
+  const crosschain = await app.inject({ method: "POST", url: "/v1/crosschain/quotes", headers, payload: {} });
+  assert.equal(crosschain.statusCode, 422);
+  const routes = await app.inject({ url: "/v1/routes", headers });
+  assert.deepEqual(routes.json().routes, []);
+});
+
+test("worker contiene versión retirada sin detener el reemplazo y mantiene inspección", async (t) => {
+  const w = await world(t);
+  const oldRow = await w.register(w.t1, 0xa1);
+  const old = await w.admit(w.t1, "old-contained-key", "purchase:old-contained");
+  await w.registry.retireVault(oldRow.id);
+  await w.register(w.t1, 0xa2);
+  const fresh = await w.admit(w.t1, "new-active-key", "purchase:new-active");
+  // Rebuild as on process restart after changing the version-specific policy.
+  const router = new VaultRouter({
+    repo: new SqliteVaultRepository(w.db), resolve: () => { throw new Error("worker must use frozen identity"); }, log: silentLogger,
+    build: (identity, tenantId) => {
+      const c = w.chain(identity.address);
+      return new VaultDisbursementService({ repo: new SqliteVaultRepository(w.db), vault: c.vault, submitter: c.submitter, network: fuji, identity, tenantId, clock: w.clock, log: silentLogger, options: { pollMs: 1000, minConfirmations: 1 }, policy: identity.version === 1 ? { ...ENABLED_VAULT_POLICY, admissionEnabled: false, submissionEnabled: false, resubmissionEnabled: false } : ENABLED_VAULT_POLICY });
+    },
+  });
+  w.clock.advance(61_000);
+  await router.processDue();
+  assert.equal(w.chain(old.vault.address).submitter.submits.length, 0);
+  assert.equal(w.chain(fresh.vault.address).submitter.submits.length, 1);
+  const inspected = await router.forObligation(old).step(router.mustGet(old.id, w.t1), true);
+  assert.equal(inspected.attempts.length, 0);
+  w.clock.advance(61_000);
+  await router.processDue();
+  assert.equal(router.mustGet(fresh.id, w.t1).status, "SETTLED");
+  assert.equal(router.mustGet(old.id, w.t1).status, "PENDING");
+});
+
+
+test("HTTP de dos tenants → registro → persistencia → worker real, sin autorización de producción simulada como aceptada", async (t) => {
+  const w = await world(t);
+  await w.register(w.t1, 0xa1);
+  await w.register(w.t2, 0xb2);
+  const t3 = (await w.tenants.createTenant({ name: "Unconfigured tenant" })).id;
+  const keys = await Promise.all([w.t1, w.t2, t3].map((tenantId) => w.tenants.issueKey(tenantId, { label: "fixture", scopes: ["payments"] })));
+  const ctx = createAppContext("test", loadEnv({ DATABASE_PATH: ":memory:", LOG_LEVEL: "fatal", WORKER_POLL_MS: "500" }));
+  ctx.vaultRouter = w.router;
+  const app = Fastify();
+  const callers = new WeakMap<FastifyRequest, TenantId>();
+  app.addHook("onRequest", async (req) => {
+    const caller = await w.tenants.authenticate(req.headers.authorization?.replace(/^Bearer /, "") ?? "");
+    if (!caller) throw new DomainError("UNAUTHENTICATED");
+    callers.set(req, caller.tenant.id);
+  });
+  app.setErrorHandler((err, _req, reply) => { if (err instanceof DomainError) return reply.code(err.httpStatus).send({ error: err.contract }); throw err; });
+  registerVaultRoutes(app, ctx, {
+    tenantOf: (req) => callers.get(req)!,
+    idemKey: (req) => String(req.headers["idempotency-key"]),
+    send: (reply, status, body) => reply.code(status).type("application/json").send(JSON.stringify(body, (_, v) => typeof v === "bigint" ? String(v) : v)),
+  });
+  const headers = keys.map((key) => ({ authorization: `Bearer ${key.key}`, "idempotency-key": "same-key-across-tenants" }));
+  let worker: ReturnType<typeof startWorker> | undefined;
+  try {
+    const identities = await Promise.all([w.identity(w.t1), w.identity(w.t2)]);
+    const created: VaultDisbursement[] = [];
+    for (let i = 0; i < 2; i++) {
+      const response = await app.inject({ method: "POST", url: "/v1/vault/disbursements", headers: headers[i], payload: w.request(identities[i]!, "same-key-across-tenants", "same-reference") });
+      assert.equal(response.statusCode, 201, response.body);
+      created.push(response.json().disbursement);
+      const replay = await app.inject({ method: "POST", url: "/v1/vault/disbursements", headers: headers[i], payload: w.request(identities[i]!, "same-key-across-tenants", "same-reference") });
+      assert.equal(replay.statusCode, 200);
+    }
+    assert.notEqual(created[0].id, created[1].id);
+    assert.equal(new SqliteVaultRepository(w.db).get(created[0].id)!.tenantId, w.t1);
+    for (const suffix of ["", "/inspect", "/reconcile"]) {
+      const response = await app.inject({ method: suffix ? "POST" : "GET", url: `/v1/vault/disbursements/${created[0].id}${suffix}`, headers: headers[1] });
+      assert.equal(response.statusCode, 404, "no foreign reads or writes");
+    }
+    const absent = await app.inject({ method: "POST", url: "/v1/vault/disbursements", headers: headers[2], payload: w.request(identities[0]!, "same-key-across-tenants", "same-reference") });
+    assert.equal(absent.statusCode, 400);
+    w.clock.advance(61_000);
+    worker = startWorker(ctx);
+    const until = async (condition: () => boolean) => {
+      const deadline = Date.now() + 3000;
+      while (!condition() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.ok(condition(), "worker advances within its polling interval");
+    };
+    await until(() => created.every((d) => w.router.mustGet(d.id, d.tenantId).attempts.length === 1));
+    w.clock.advance(61_000);
+    await until(() => created.every((d) => w.router.mustGet(d.id, d.tenantId).status === "SETTLED"));
+    for (let i = 0; i < 2; i++) {
+      const read = await app.inject({ url: `/v1/vault/disbursements/${created[i].id}`, headers: headers[i] });
+      assert.equal(read.json().disbursement.vault.address, identities[i]!.address);
+      assert.equal(read.json().disbursement.status, "SETTLED");
+      assert.equal(w.chain(identities[i]!.address).submitter.submits.length, 1);
+    }
+  } finally { await worker?.stop(); await app.close(); ctx.resources.stop(); ctx.db.close(); }
+});
+
+
+test("composición beta valida el registro también para obligaciones congeladas y nunca procesa globals", async (t) => {
+  const w = await world(t);
+  const row = await w.register(LEGACY_TENANT_ID, 0xa1);
+  const d = await w.admit(LEGACY_TENANT_ID, "frozen-registry-key", "purchase:frozen-registry");
+  const registry = new SqliteBusinessVaultAdmin(w.db);
+  assert.equal(registry.containsIdentity(LEGACY_TENANT_ID, d.vault), true);
+  await registry.retireVault(row.id);
+  assert.equal(registry.containsIdentity(LEGACY_TENANT_ID, d.vault), true);
+  assert.equal(registry.containsIdentity(w.t2, d.vault), false);
+  assert.equal(registry.containsIdentity(LEGACY_TENANT_ID, { ...d.vault, version: 9 }), false);
+  assert.equal(registry.containsIdentity(LEGACY_TENANT_ID, { ...d.vault, vaultId: "vault_eip155_43113_usdc" as VaultIdentity["vaultId"] }), false);
+  const ctx = createAppContext("test", loadEnv({ DATABASE_PATH: ":memory:", LOG_LEVEL: "fatal", VAULT_FUJI: ADDRESS(0xa1), RELAYER_API_KEY: "fixture", VAULT_POLICY_JSON: JSON.stringify(ENABLED_VAULT_POLICY), VAULT_REGISTRY_ROUTING: "false", BUSINESS_VAULTS_ENABLED: "true" }));
+  t.after(() => { ctx.resources.stop(); ctx.db.close(); });
+  assert.deepEqual(ctx.vaults, {});
+  assert.equal(ctx.vault, null);
+  assert.equal((ctx.db.prepare("SELECT count(*) AS n FROM business_vaults").get() as { n: number }).n, 0);
+  await assert.rejects(ctx.vaultRouter!.forAdmission(LEGACY_TENANT_ID, d.vault.asset), code("SERVICE_UNAVAILABLE"));
+  assert.throws(() => ctx.vaultRouter!.forObligation(d), code("SERVICE_UNAVAILABLE"));
+});
+
+
+test("beta bloquea lecturas y procesamiento de una obligación global histórica sin borrar su evidencia", async (t) => {
+  const ctx = createAppContext("api", loadEnv({ DATABASE_PATH: ":memory:", LOG_LEVEL: "fatal", TILCAI_API_KEYS: "fixture-key", VAULT_REGISTRY_ROUTING: "true", RELAYER_API_KEY: "fixture" }));
+  const app = buildServer(ctx);
+  t.after(async () => { await app.close(); ctx.resources.stop(); ctx.db.close(); });
+  const h = vaultHarness({}, ctx.db);
+  const d = (await h.svc.create(vaultRequest(), LEGACY_TENANT_ID)).disbursement;
+  for (const suffix of ["", "/inspect", "/reconcile"]) {
+    const response = await app.inject({ method: suffix ? "POST" : "GET", url: `/v1/vault/disbursements/${d.id}${suffix}`, headers: { authorization: "Bearer fixture-key" } });
+    assert.equal(response.statusCode, 422, response.body);
+  }
+  assert.equal(await ctx.vaultRouter!.processDue(), 0);
+  assert.equal(h.submitter.submits.length, 0);
+  assert.equal(h.repo.get(d.id)!.status, "PENDING", "historical record retained for external recovery");
 });

@@ -1,3 +1,5 @@
+import type { VaultIdentity } from "tilcai-core/vault";
+import { logicalVaultId } from "./business-vault-identity.ts";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { StrKey } from "@stellar/stellar-sdk";
@@ -71,6 +73,15 @@ type Row = Record<string, any>;
 
 export class SqliteBusinessVaultAdmin implements BusinessVaultAdmin {
   constructor(private readonly db: DatabaseSync, private readonly clock: Clock = systemClock) {}
+
+  /** Frozen obligations may use retired registered versions, never an unregistered global vault. */
+  containsIdentity(tenantId: TenantId, identity: VaultIdentity): boolean {
+    const assetId = `${identity.asset.network}/erc20:${identity.asset.contract.toLowerCase()}`;
+    const slot = { tenantId, environment: identity.environment, network: identity.asset.network, assetId };
+    return identity.asset.family === "evm" && identity.vaultId === logicalVaultId(slot) && Boolean(this.db.prepare(
+      "SELECT 1 FROM business_vaults WHERE tenant_id=? AND environment=? AND network=? AND asset_id=? AND version=? AND address=?",
+    ).get(tenantId, slot.environment, slot.network, assetId, identity.version, identity.address.toLowerCase()));
+  }
 
   async addVault(input: BusinessVaultInput): Promise<BusinessVault> {
     const key = canonicalizeVaultKey(input);

@@ -1,20 +1,13 @@
-import { parseVaultDisburseInput } from "tilcai-core/vault";
 import { registerFxRoutes } from "../../modules/fx/routes.ts";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { registerVaultRoutes } from "./vault-routes.ts";
+import { PasskeyFormatError } from "../../modules/accounts/evm/passkey.ts";
 import { z } from "zod";
 import type { AppContext } from "../../app-context.ts";
 import { DomainError } from "../../shared/errors.ts";
-import { atomicToDecimal } from "../../shared/amount.ts";
-import type { CrosschainPayment, RouteQuote } from "../../modules/crosschain/domain.ts";
-import { PAYMENT_MODES, paymentStateOf } from "../../modules/crosschain/domain.ts";
-import { challengeBase64Url, encodeWebAuthnSignature, fromBase64Url, PasskeyFormatError } from "../../modules/accounts/evm/passkey.ts";
 import { LEGACY_TENANT_ID, TENANT_SCOPES, type TenantApiKeyInfo, type TenantId, type TenantScope } from "../../modules/tenants/ports.ts";
-import type { Hex } from "../../shared/hex.ts";
 import { registerSolanaRoutes } from "./solana-routes.ts";
 import { registerAccountRoutes } from "./accounts-routes.ts";
-import type { VaultDisbursement } from "../../modules/vault/domain.ts";
-import type { VaultDisbursementService } from "../../modules/vault/service.ts";
-import type { VaultMode } from "../../modules/vault/router.ts";
 import type { DepositDeclaration } from "../../modules/indexer/ports.ts";
 import { Throttle } from "../../modules/monitor/service.ts";
 import { QR_WEBHOOK_PREFIX, registerQrCollectRoutes } from "../../modules/qrcollect/routes.ts";
@@ -28,32 +21,6 @@ import type { WorkerState } from "../../modules/readiness/service.ts";
 const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x));
 const send = (reply: FastifyReply, status: number, body: unknown) =>
   reply.code(status).type("application/json; charset=utf-8").send(json(body));
-
-const QuoteBody = z.strictObject({
-  sourceNetwork: z.enum(["eip155:43113", "eip155:43114", "eip155:10143"]),
-  destinationNetwork: z.enum(["stellar:testnet", "stellar:pubnet"]),
-  amount: z.string().max(40),
-  payTo: z.string().max(69),
-});
-const PaymentBody = z.strictObject({
-  quoteId: z.string().max(160),
-  mode: z.enum(PAYMENT_MODES),
-  payer: z.string().max(42).optional(),
-  orderId: z.string().max(160).optional(),
-});
-const BurnBody = z.strictObject({ txHash: z.string().max(66) });
-const AuthorizationBody = z.strictObject({ signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/) });
-/** `account` mode: the account's finished ERC-1271 signature, or the passkey assertion as the browser returned it (base64url). */
-const AccountAuthorizationBody = z.union([
-  z.strictObject({ signature: z.string().regex(/^0x([0-9a-fA-F]{2}){65,4096}$/) }),
-  z.strictObject({
-    webauthn: z.strictObject({
-      authenticatorData: z.string().min(1).max(2048),
-      clientDataJSON: z.string().min(1).max(4096),
-      signature: z.string().min(1).max(256),
-    }),
-  }),
-]);
 
 /** Who is calling, once the bearer key was matched to a tenant. */
 interface Caller {
@@ -76,7 +43,6 @@ function requirementOf(method: string, path: string): { scope: TenantScope | nul
     (path.startsWith("/v1/qr/") && path.endsWith("/simulate-payment"));
   return { scope: "payments", operator };
 }
-const VAULT_NETWORKS = ["eip155:43113", "stellar:testnet", "eip155:43114", "stellar:pubnet", "eip155:10143"] as const;
 
 
 /** `worker`: the reconciliation worker when it runs in this process, so `/ready` can tell whether it keeps going. */
@@ -157,9 +123,9 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
       env: ctx.env.TILCAI_ENV,
       transactionsEnabled: ctx.runtime.transactionsEnabled,
       relayer: relayer ? "up" : "down",
-      vault: ctx.vault ? "on" : "off",
-      networks: [...ctx.nets.evm.map((n) => n.id), ctx.nets.stellar.id],
-      vaultStellar: ctx.vaults[ctx.nets.stellar.id] ? "on" : "off",
+      vault: ctx.env.VAULT_REGISTRY_ROUTING ? "tenant-registry" : "off",
+      networks: ctx.nets.evm.map((n) => n.id),
+      stellarSupported: false,
       accounts: ctx.accountService ? "on" : "off",
       qrMock: ctx.qrMock ? "on" : "off",
       qr: ctx.qrCollect ? { mode: ctx.qrCollect.mode, providers: ctx.qrCollect.providers().map((p) => p.id) } : "off",
@@ -195,174 +161,12 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
   registerAccountRoutes(app, ctx, { tenantOf, idemKey, send });
   registerSolanaRoutes(app, ctx, { tenantOf, idemKey, send });
 
-  app.get("/v1/routes", async (_req, reply) =>
-    send(reply, 200, {
-      routes: ctx.nets.evm.map((source) => ({
-        protocol: "cctp-v2",
-        source: { network: source.id, asset: source.usdc.address, domain: source.cctpDomain },
-        destination: { network: ctx.nets.stellar.id, asset: ctx.nets.stellar.usdc.sac, domain: ctx.nets.stellar.cctpDomain },
-        finality: "standard",
-        mintSubmitter: ctx.env.STELLAR_MINT_SUBMITTER,
-        transactionsEnabled: ctx.runtime.transactionsEnabled,
-        // Which of the payment modes this source network can serve with what is deployed on it.
-        gasless: Boolean(source.cctpRouter),
-        account: Boolean(source.cctpRouterV2 && source.accountFactory),
-        vault: Boolean(source.vault),
-      })),
-    }),
-  );
-
-  app.post("/v1/crosschain/quotes", async (req, reply) => {
-    const body = QuoteBody.parse(req.body);
-    const q = await ctx.crosschain.quote({ ...body, tenantId: tenantOf(req) });
-    return send(reply, 201, { quote: publicQuote(q) });
+  app.get("/v1/routes", async (_req, reply) => send(reply, 200, { routes: [], model: "tenant-vault-evm", stellarSupported: false }));
+  app.all("/v1/crosschain/*", async () => {
+    throw new DomainError("NETWORK_OR_ASSET", "Stellar/CCTP is not supported in the beta");
   });
 
-  app.get<{ Params: { id: string } }>("/v1/crosschain/quotes/:id", async (req, reply) =>
-    send(reply, 200, { quote: publicQuote(ctx.crosschain.getQuote(req.params.id, tenantOf(req))) }),
-  );
-
-  app.post("/v1/crosschain/payments", async (req, reply) => {
-    const body = PaymentBody.parse(req.body);
-    const idempotencyKey = idemKey(req);
-    const r = await ctx.crosschain.createPayment({ ...body, idempotencyKey, tenantId: tenantOf(req) });
-    const awaitingSignature = r.payment.state === "AWAITING_BURN" && !r.payment.burnAuthorization;
-    return send(reply, r.replayed ? 200 : 201, {
-      payment: publicPayment(r.payment),
-      // Exact calls for the payer's wallet, in order. TilcAI never asks for the payer's key.
-      unsignedCalls: r.calls,
-      // Gasless: sign this typed data (eth_signTypedData_v4) and POST the signature; the relayer pays the gas.
-      ...(r.authorization
-        ? {
-            authorization: {
-              router: r.authorization.router,
-              nonce: r.authorization.nonce,
-              validBefore: r.authorization.validBefore,
-              typedData: r.authorization.typedData,
-              // Smart account: the owner's passkey signs `challenge`, which wraps typedData and names the account (ERC-7739).
-              ...(r.authorization.account
-                ? {
-                    account: {
-                      challenge: r.authorization.account.challenge,
-                      challengeBase64Url: challengeBase64Url(r.authorization.account.challenge),
-                      appDomainSeparator: r.authorization.account.contents.appDomainSeparator,
-                      contentsHash: r.authorization.account.contents.contentsHash,
-                      contentsType: r.authorization.account.contents.contentsType,
-                    },
-                  }
-                : {}),
-            },
-          }
-        : {}),
-      next: r.payment.mode === "account" && awaitingSignature
-        ? `ask the owner's passkey for navigator.credentials.get({ challenge: authorization.account.challenge, userVerification: "required" }), then POST /v1/crosschain/payments/${r.payment.id}/authorization {"webauthn": {authenticatorData, clientDataJSON, signature}} (base64url)`
-        : r.payment.mode === "gasless" && awaitingSignature
-        ? `sign authorization.typedData with eth_signTypedData_v4, then POST /v1/crosschain/payments/${r.payment.id}/authorization {"signature": "0x…"}`
-        : r.payment.mode === "external" && r.payment.state === "AWAITING_BURN"
-        ? `sign and broadcast the calls, then POST /v1/crosschain/payments/${r.payment.id}/burn {"txHash": "<burn tx>"}`
-        : "poll GET /v1/crosschain/payments/:id",
-    });
-  });
-
-  app.get<{ Params: { id: string } }>("/v1/crosschain/payments/:id", async (req, reply) => {
-    const v = ctx.crosschain.view(req.params.id, tenantOf(req));
-    return send(reply, 200, { ...v, payment: publicPayment(v.payment), quote: publicQuote(v.quote) });
-  });
-
-  app.post<{ Params: { id: string } }>("/v1/crosschain/payments/:id/authorization", async (req, reply) => {
-    const tenantId = tenantOf(req);
-    if (ctx.crosschain.mustGet(req.params.id, tenantId).mode === "account") {
-      const body = AccountAuthorizationBody.parse(req.body);
-      const signed =
-        "signature" in body
-          ? { signature: body.signature as Hex }
-          : {
-              passkeySignature: encodeWebAuthnSignature({
-                authenticatorData: fromBase64Url(body.webauthn.authenticatorData, "authenticatorData"),
-                clientDataJSON: fromBase64Url(body.webauthn.clientDataJSON, "clientDataJSON"),
-                signature: fromBase64Url(body.webauthn.signature, "signature"),
-              }),
-            };
-      return send(reply, 200, { payment: publicPayment(await ctx.crosschain.submitAccountAuthorization(req.params.id, signed, tenantId)) });
-    }
-    const { signature } = AuthorizationBody.parse(req.body);
-    const v = parseInt(signature.slice(130, 132), 16);
-    const p = await ctx.crosschain.submitAuthorization(
-      req.params.id,
-      { v: v < 27 ? v + 27 : v, r: `0x${signature.slice(2, 66)}`, s: `0x${signature.slice(66, 130)}` },
-      tenantId,
-    );
-    return send(reply, 200, { payment: publicPayment(p) });
-  });
-
-  app.post<{ Params: { id: string } }>("/v1/crosschain/payments/:id/burn", async (req, reply) => {
-    const { txHash } = BurnBody.parse(req.body);
-    return send(reply, 200, { payment: publicPayment(ctx.crosschain.attachBurn(req.params.id, txHash, tenantOf(req))) });
-  });
-
-  /** Runs one reconciliation step now (the worker does the same on its own cadence). */
-  app.post<{ Params: { id: string } }>("/v1/crosschain/payments/:id/reconcile", async (req, reply) => {
-    const p = await ctx.crosschain.step(ctx.crosschain.mustGet(req.params.id, tenantOf(req)));
-    return send(reply, 200, { payment: publicPayment(p) });
-  });
-
-  // ── Vault: payouts of purchases settled off-chain ─────────────────────────
-
-  /** The vault service of a network; without `network`, the active Avalanche vault or the first configured one. */
-  const vaultOf = (network?: string): VaultDisbursementService => {
-    const found = network ? ctx.vaults[network as (typeof VAULT_NETWORKS)[number]] : (ctx.vault ?? Object.values(ctx.vaults)[0]);
-    if (found) return found;
-    if (network && !(VAULT_NETWORKS as readonly string[]).includes(network)) throw new DomainError("INVALID_INPUT", `unknown network ${network}`);
-    throw new DomainError("SERVICE_UNAVAILABLE", `vault not configured for ${network ?? "the active environment"}`);
-  };
-  /** The service that owns a payout, found by its id through the shared repository. */
-  const vaultOfDisbursement = (id: string, tenantId: string, mode: VaultMode = "full"): { service: VaultDisbursementService; disbursement: VaultDisbursement } => {
-    // INF-04: the obligation's own frozen identity picks the service (also a retired vault); GET and inspection need no relayer.
-    if (ctx.vaultRouter) {
-      const disbursement = ctx.vaultRouter.mustGet(id, tenantId);
-      return { service: ctx.vaultRouter.forObligation(disbursement, mode), disbursement };
-    }
-    const any = vaultOf();
-    const disbursement = any.mustGet(id, tenantId);
-    return { service: vaultOf(disbursement.vault.asset.network), disbursement };
-  };
-  app.get("/v1/vault", async (req, reply) => {
-    const network = z.object({ network: z.enum(VAULT_NETWORKS).optional() }).parse(req.query).network;
-    const evm = ctx.vaultRouter && ctx.nets.evm.find((n) => n.id === (network ?? ctx.nets.avalanche.id));
-    const service = evm
-      ? await ctx.vaultRouter!.forAdmission(tenantOf(req), { family: "evm", network: evm.id, contract: evm.usdc.address })
-      : vaultOf(network);
-    return send(reply, 200, { vault: service.identity, policy: service.policy, snapshot: await service.inspectStatus() });
-  });
-
-  app.post("/v1/vault/disbursements", async (req, reply) => {
-    let input;
-    try { input = parseVaultDisburseInput(req.body); } catch { throw new DomainError("INVALID_INPUT"); }
-    if (input.idempotencyKey !== idemKey(req)) throw new DomainError("INVALID_INPUT", "idempotency header/body mismatch");
-    const service = ctx.vaultRouter ? await ctx.vaultRouter.forAdmission(tenantOf(req), input.asset) : vaultOf(input.asset.network);
-    const result = await service.create(input, tenantOf(req));
-    return send(reply, result.httpStatus, result);
-  });
-
-  app.get<{ Params: { id: string } }>("/v1/vault/disbursements/:id", async (req, reply) => {
-    const { disbursement } = ctx.vaultRouter
-      ? { disbursement: ctx.vaultRouter.mustGet(req.params.id, tenantOf(req)) }
-      : vaultOfDisbursement(req.params.id, tenantOf(req));
-    return send(reply, 200, { disbursement, checkedAt: new Date().toISOString(), submissionPerformed: false });
-  });
-
-  app.post<{ Params: { id: string } }>("/v1/vault/disbursements/:id/inspect", async (req, reply) => {
-    const { service, disbursement } = vaultOfDisbursement(req.params.id, tenantOf(req), "inspect");
-    const next = await service.step(disbursement, true);
-    return send(reply, 200, { disbursement: next, checkedAt: new Date().toISOString(), submissionPerformed: false });
-  });
-
-  app.post<{ Params: { id: string } }>("/v1/vault/disbursements/:id/reconcile", async (req, reply) => {
-    const { service, disbursement } = vaultOfDisbursement(req.params.id, tenantOf(req));
-    let submissionPerformed = false;
-    const next = await service.step(disbursement, false, () => { submissionPerformed = true; });
-    return send(reply, 200, { disbursement: next, checkedAt: new Date().toISOString(), submissionPerformed });
-  });
+  registerVaultRoutes(app, ctx, { tenantOf, idemKey, send });
 
   // ── INF-06: deposit declarations and the vault ledger, read from the durable chain index (operator only) ──
 
@@ -405,17 +209,7 @@ export function buildServer(ctx: AppContext, opts: { worker?: () => WorkerState 
   app.get("/v1/relayer/status", async (_req, reply) => {
     const up = await ctx.relayer.health();
     if (!up || !ctx.runtime.relayerApiKey) return send(reply, 200, { up, authenticated: false });
-    const [supported, stellar] = await Promise.allSettled([
-      // No plugin id (mainnet before x402 is enabled there): nothing to ask the relayer.
-      ctx.runtime.x402PluginId ? ctx.relayer.x402(ctx.runtime.x402PluginId, "/supported") : Promise.resolve({ body: { configured: false } }),
-      ctx.relayer.getRelayer(ctx.runtime.stellarRelayerId),
-    ]);
-    return send(reply, 200, {
-      up,
-      authenticated: true,
-      x402: supported.status === "fulfilled" ? supported.value.body : { error: String(supported.reason) },
-      stellarRelayer: stellar.status === "fulfilled" ? pick(stellar.value, ["id", "network", "paused", "address", "network_type"]) : { error: String(stellar.reason) },
-    });
+    return send(reply, 200, { up, authenticated: true, stellarSupported: false });
   });
 
   return app;
@@ -426,47 +220,3 @@ function idemKey(req: FastifyRequest): string {
   if (typeof k !== "string") throw new DomainError("INVALID_INPUT", "Idempotency-Key header required");
   return k;
 }
-
-function publicQuote(q: RouteQuote) {
-  return {
-    id: q.id,
-    route: { protocol: "cctp-v2", source: q.sourceNetwork, destination: q.destinationNetwork, sourceDomain: q.sourceDomain, destinationDomain: q.destinationDomain },
-    payTo: q.payTo,
-    destination: { asset: "USDC", amountAtomic: q.destinationAmountAtomic, amount: atomicToDecimal(q.destinationAmountAtomic, 7), decimals: 7 },
-    burn: { asset: q.burnToken, amountAtomic: q.burnAmountAtomic, amount: atomicToDecimal(q.burnAmountAtomic, 6), decimals: 6 },
-    fees: { protocolBpsHundredths: q.feeBpsHundredths, maxFeeAtomic: q.maxFeeAtomic, destinationGas: "sponsored by TilcAI relayer" },
-    finality: q.finality === 2000 ? "standard" : "fast",
-    cctp: q.target,
-    preflight: q.preflight,
-    createdAt: q.createdAt,
-    expiresAt: q.expiresAt,
-  };
-}
-
-function publicPayment(p: CrosschainPayment) {
-  return {
-    id: p.id,
-    quoteId: p.quoteId,
-    orderId: p.orderId,
-    mode: p.mode,
-    state: p.state,
-    paymentState: paymentStateOf(p.state),
-    uncertain: p.uncertain,
-    payer: p.payer,
-    burnSubmissionId: p.burnSubmissionId,
-    burnTxHash: p.burnTxHash,
-    burnBlock: p.burnBlock,
-    cctpNonce: p.cctpNonce,
-    feeExecutedAtomic: p.feeExecutedAtomic,
-    mintSubmitter: p.mintSubmitter,
-    mintTxHash: p.mintTxHash,
-    attempts: p.attempts,
-    lastError: p.lastError,
-    failureCode: p.failureCode,
-    nextCheckAt: p.nextCheckAt,
-    createdAt: p.createdAt,
-    updatedAt: p.updatedAt,
-  };
-}
-
-const pick = (o: Record<string, unknown>, ks: string[]) => Object.fromEntries(ks.filter((k) => k in o).map((k) => [k, o[k]]));
