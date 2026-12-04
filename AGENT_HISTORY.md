@@ -7034,6 +7034,10 @@ El historial está registrado y `optipagos-plan.json` quedó fuera de los cambio
 
 - **Sesión:** n/d
 - **Rama:** feat/inf-02-autorizacion-vault
+## 2026-12-04T06:04:26Z · SaulChoque · Claude Code (Sonnet 5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-06-indexador-recuperacion
 - **Repositorios:** Optus-development-team/tilcai-infrastructure
 
 ### Prompt
@@ -7044,3 +7048,8 @@ El historial está registrado y `optipagos-plan.json` quedó fuera de los cambio
 ### Salida
 
 Fusioné `main` (con el retiro de Stellar/vault global del PR #17) en `feat/inf-02-autorizacion-vault` (PR #20, preexistente). Resolví seis conflictos: en `app-context.ts` quité la composición global/Stellar que esta rama todavía traía (ya retirada en main), conservé el cableado del indexador de cadena (INF-06) y alineé la condición de política de modo inspección con `mode === "full"` de main; en `server.ts` quité tres imports de tipos que quedaron sin uso tras el refactor; en `worker/loop.ts` conservé `ctx.indexer?.processDue()` y quité las llamadas a `ctx.crosschain`/`ctx.vaults` ya retiradas; en `env.ts` y `.env.example` combiné las variables nuevas de ambos lados; en `README.md` conservé la sección de INF-04 actualizada de main y añadí la de INF-02 después, corrigiendo una frase que había quedado contradictoria ("sin vault global" vs. "cae al vault global"). Una prueba (`inf-02-authorization.test.ts`) todavía asumía que existía un vault global cuando el routing está apagado; la reescribí para reflejar que ahora nadie entra, ni la clave legacy. Resultado: 464/464 pruebas, typecheck, lint, `git diff --check`, 5/5 Python y 5/5 evidencia Soroban, todo en verde sobre el árbol fusionado.
+> genial, continua
+
+### Salida
+
+Al revisar el PR #20 (INF-02) para seguir con la issue #4 noté que dependía de un PR #19 (INF-06) que aparecía cerrado sin mergear. Encontré la causa: al mergear el PR #17 con `--delete-branch`, borré `feat/inf-04-ruteo-vaults`, que era la rama base de #19 — GitHub lo cerró automáticamente como efecto colateral, sin perder commits (la rama `feat/inf-06-indexador-recuperacion` seguía intacta). Lo repararé: recreé temporalmente la rama base para poder reabrir #19, lo reapunté a `main`, borré la rama temporal de nuevo, y fusioné `main` en `feat/inf-06-indexador-recuperacion` resolviendo los mismos conflictos de retiro de Stellar/vault global que en la rama de INF-02 (más un bucle muerto adicional en el descubrimiento de objetivos del indexador, ya sin `LEGACY_TENANT_ID`). Resultado: 457/457 pruebas, typecheck, lint, `git diff --check`, 5/5 Python y 5/5 evidencia Soroban en verde sobre el árbol fusionado. Falta: subir la rama, correr CI en GitHub, y una vez en verde, retomar el PR #20 (INF-02), que a su vez necesitará fusionar esta rama actualizada de INF-06 como su propia base.
