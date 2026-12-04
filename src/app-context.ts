@@ -47,6 +47,9 @@ import { SqliteTenantRegistry } from "./modules/tenants/registry.ts";
 
 import { createFxService } from "./modules/fx/providers.ts";
 import type { FxService } from "./modules/fx/service.ts";
+import { OnrampService } from "./modules/onramp/service.ts";
+import { SqliteOnrampRepository } from "./modules/onramp/repository.ts";
+import { QrFiatCollector } from "./modules/onramp/qr-collector.ts";
 
 /** Composition root: the only place that knows concrete adapters. */
 export interface AppContext {
@@ -66,6 +69,8 @@ export interface AppContext {
   vaultRouter: VaultRouter | null;
   /** INF-06: durable chain index and deposit declarations. Null unless CHAIN_INDEXER_ENABLED is on. */
   indexer: ChainIndexer | null;
+  /** INF-12: BOB→USDC quotes and orders. Null unless ONRAMP_ENABLED is on. */
+  onramp: OnrampService | null;
   /** all | api | worker: which process this is. */
   role: string;
   /** The event log behind the dashboard in tilcai-web. */
@@ -136,6 +141,7 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
   const vaults: AppContext["vaults"] = {};
   const vault = null;
   const chainIndex = env.CHAIN_INDEXER_ENABLED ? new SqliteChainIndex(db) : undefined;
+  const onrampRepo = new SqliteOnrampRepository(db);
 
   // INF-04: vault selection by the tenant's registry identity. The switch can close routing; it never restores a global service.
   let vaultRouter: VaultRouter | null = null;
@@ -171,6 +177,9 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
           identity,
           tenantId,
           ...(chainIndex ? { index: chainIndex } : {}),
+          // INF-12: USDC held by onramp orders that have no payout yet counts against this vault's capacity.
+          heldElsewhere: ({ externalRef, identity: held }) =>
+            onrampRepo.held({ network: held.asset.network, vault: held.address, asset: held.asset.contract }, { tenantId, externalRef }),
           policy: relayer && mode === "full" ? policy : { ...policy, admissionEnabled: false, submissionEnabled: false, resubmissionEnabled: false },
           transactionsEnabled: runtime.transactionsEnabled,
           clock: systemClock,
@@ -319,9 +328,25 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
         })
       : null;
   if (!qrMock && qrCollect && !webhookUrl) log.warn("QR_PUBLIC_URL / ATC_WEBHOOK_URL not set: ATC payments are only seen by polling verify");
+  const fx = createFxService(env);
+  // INF-12: off by default. It reads quotes from the shared FX service and asks the tenant's own vault through the router; there is no global vault to fall back to.
+  const onramp =
+    env.ONRAMP_ENABLED && vaultRouter
+      ? new OnrampService({
+          repo: onrampRepo,
+          fx,
+          router: vaultRouter,
+          vaults: new SqliteVaultRepository(db),
+          collector: qrCollect ? new QrFiatCollector({ qr: qrCollect, repo: new SqliteCollectionRepository(db), clock: systemClock }) : null,
+          clock: systemClock,
+          log,
+          events: monitor,
+          options: { feeBps: env.ONRAMP_FEE_BPS, quoteTtlMs: env.ONRAMP_QUOTE_TTL_SECONDS * 1000, autoDelivery: env.ONRAMP_AUTO_DELIVERY, pollMs: env.WORKER_POLL_MS },
+        })
+      : null;
   return {
-    fx: createFxService(env),
-    env, runtime, nets, db, log, relayer, crosschain, vault, vaults, vaultRouter, indexer, role, monitor, resources, forwarder, correlate: sqliteCorrelate(db), qrMock, qrCollect, qrWebhook, tenants,
+    fx,
+    env, runtime, nets, db, log, relayer, crosschain, vault, vaults, vaultRouter, indexer, onramp, role, monitor, resources, forwarder, correlate: sqliteCorrelate(db), qrMock, qrCollect, qrWebhook, tenants,
     accounts,
     accountService,
     delegations: new SqliteDelegationRepository(db),

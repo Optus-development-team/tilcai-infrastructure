@@ -7053,3 +7053,93 @@ Fusioné `main` (con el retiro de Stellar/vault global del PR #17) en `feat/inf-
 ### Salida
 
 Al revisar el PR #20 (INF-02) para seguir con la issue #4 noté que dependía de un PR #19 (INF-06) que aparecía cerrado sin mergear. Encontré la causa: al mergear el PR #17 con `--delete-branch`, borré `feat/inf-04-ruteo-vaults`, que era la rama base de #19 — GitHub lo cerró automáticamente como efecto colateral, sin perder commits (la rama `feat/inf-06-indexador-recuperacion` seguía intacta). Lo repararé: recreé temporalmente la rama base para poder reabrir #19, lo reapunté a `main`, borré la rama temporal de nuevo, y fusioné `main` en `feat/inf-06-indexador-recuperacion` resolviendo los mismos conflictos de retiro de Stellar/vault global que en la rama de INF-02 (más un bucle muerto adicional en el descubrimiento de objetivos del indexador, ya sin `LEGACY_TENANT_ID`). Resultado: 457/457 pruebas, typecheck, lint, `git diff --check`, 5/5 Python y 5/5 evidencia Soroban en verde sobre el árbol fusionado. Falta: subir la rama, correr CI en GitHub, y una vez en verde, retomar el PR #20 (INF-02), que a su vez necesitará fusionar esta rama actualizada de INF-06 como su propia base.
+
+## 2026-12-04T00:15:00Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d (la hora es aproximada: se reconstruyó al retomar la sesión)
+- **Rama:** feat/inf-02-autorizacion-vault
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (sin cambios en el repositorio)
+
+### Prompt
+
+> en un pdf dame las issue que hicimos del inf-01 y todo lo que hicimos que planteamos que hace esa parte del codigo para explicar a los demas que deciones tomamos y por que que sea facil de entender este pdf en dowload generame
+
+### Salida
+
+Generé un PDF de 10 páginas en español, fuera del repositorio (carpeta de descargas del usuario), a partir de un HTML impreso con Edge: panorama de INF-00 a INF-06 con estado de cada PR, INF-01 en detalle (problema, qué se hizo, ejemplo de rotación, tabla de decisiones con alternativa descartada y porqué, qué no hace), las demás issues, principios de diseño, decisiones pendientes y glosario. Solo se revisó el diseño con una captura de la primera mitad; no se pudo abrir el PDF final página por página. No hubo commit.
+
+## 2026-12-04T04:35:00Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d (hora aproximada)
+- **Rama:** feat/inf-02-autorizacion-vault
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (sin cambios en el repositorio)
+
+### Prompt
+
+> de la issue inf-04 saul realizo un comentario https://github.com/Optus-development-team/tilcai-infrastructure/pull/17#issuecomment-7401279380
+
+### Salida
+
+Leí el comentario de la revisión de #17: correcciones de Saúl solo en su árbol local (el remoto seguía en 366e943), tres hallazgos cubiertos con pruebas, y pendiente la evidencia de un flujo HTTP con dos tenants y dos vaults, que depende de INF-02. Propuse esperar su push, rebasar #19 y #20 y citar las pruebas de dos tenants de #20. No toqué código.
+
+## 2026-12-04T04:55:00Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d (hora aproximada)
+- **Rama:** feat/inf-02-autorizacion-vault
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (comentario en el PR #17)
+
+### Prompt
+
+> ok has el comentario
+
+### Salida
+
+Publiqué un comentario en #17 que cita las pruebas de dos tenants de `test/unit/inf-02-authorization.test.ts` (rama de #20) como evidencia HTTP y declara lo que no demuestran: no liquidan dos pagos por HTTP, solo por el router (`inf-04-routing.test.ts`), y usan dobles de cadena y relayer. Corregí el comentario después de revisar el test de #17: el estado final es `SETTLED`, no `CONFIRMED`.
+
+## 2026-12-04T11:20:00Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d (hora aproximada)
+- **Rama:** feat/inf-02-autorizacion-vault
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (sin cambios en el repositorio)
+
+### Prompt
+
+> revisa de la pr y ia la issue 04 nos llego algun mensaje de saul?
+
+### Salida
+
+Sí. Saúl aprobó y fusionó #17, #19 y #20 (issues #5, #7 y #4 cerradas) y fijó el alcance beta: solo vaults EVM separados por tenant, sin Stellar ni vaults globales. Subió un commit final a #17 (c94beb6) con ese alcance. #18 sigue abierta. Avisé de que el PDF y las ramas locales anteriores quedaron desactualizados. Solo leí comentarios, revisiones y merges; no revisé el diff.
+
+## 2026-12-04T11:30:00Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d (hora aproximada)
+- **Rama:** main (lectura); feat/inf-12-orden-bob-usdc (creada al final)
+- **Repositorios:** Optus-development-team/tilcai-infrastructure (sin cambios en el repositorio)
+
+### Prompt
+
+> y esta issue https://github.com/Optus-development-team/tilcai-infrastructure/issues/9 ya podemos empezar ya que las demas ya se cerraron
+
+### Salida
+
+Las cuatro dependencias de cierre de #9 (#1, #4, #3, #5) están cerradas, así que se puede empezar. Revisé lo reutilizable (contrato `onramp` de Core 0.3.0, `qrcollect`, `fx`, vault tras INF-03/04/06) y planteé el diseño y tres decisiones por defecto: beneficiario derivado de la cuenta con la que se emite el QR, reembolsos fuera de alcance (INF-03b) y comisión 0 bps. No escribí código.
+
+## 2026-12-04T11:40:00Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d (hora aproximada)
+- **Rama:** feat/inf-12-orden-bob-usdc
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> ok crea en otra rama esta issue y levnta lo que es el pr
+
+### Salida
+
+Implementé INF-12 (#9) en `feat/inf-12-orden-bob-usdc`, con la función apagada por defecto (`ONRAMP_ENABLED=false`, `ONRAMP_AUTO_DELIVERY=false`):
+
+- Migración 16 (cotizaciones, órdenes con su propia reserva de USDC, referencias bancarias usadas) y módulo `src/modules/onramp/` (servicio, repositorio, adaptador del QR, rutas `POST /v1/onramp/quotes`, `POST /v1/onramp/orders`, `GET /v1/onramp/orders/:id`, README).
+- La reserva de USDC se toma antes del QR y cuenta contra la capacidad del vault (`heldElsewhere`); el payout se crea solo con el pago verificado, con clave estable `onramp:<orderId>`, por la identidad congelada de la cotización.
+- La evidencia insuficiente (parcial, exceso, tardío, moneda, beneficiario, referencia repetida, datos ausentes) va a revisión y nunca se completa con suposiciones; un pago que deja de confirmarse antes de entregar también.
+- Pruebas: 44 nuevas (508/508 en total), typecheck y lint limpios, 14 mutaciones detectadas.
+- No cubre: reembolsos (INF-03b, #18), pruebas con un proveedor real (el código actual de Baneco/ATC no lee moneda ni cuenta acreditada: toda orden real terminaría en revisión), ni callbacks del proveedor.
