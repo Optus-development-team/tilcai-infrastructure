@@ -7029,3 +7029,18 @@ Alineé **17 issues**: Infrastructure #4, #5, #7–#12 y #18; SDK #1–#4; Optip
 La PR incluye la matriz de evidencia y los límites: **INF-02 sigue pendiente para autorizar tenants en producción**, INF-11 implementa P2P e INF-12 la compra completa. No hice merge, cierre ni despliegue; falta revisión cruzada del candidato remoto antes de aceptarlo.
 
 El historial está registrado y `optipagos-plan.json` quedó fuera de los cambios.
+
+## 2026-12-04T05:50:28Z · SaulChoque · Claude Code (Sonnet 5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-02-autorizacion-vault
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> genial, ahora continua con el siguiente issue https://github.com/Optus-development-team/tilcai-infrastructure/issues/4
+> actualiza su rama para incluir los cambios y modificaciones del ultimo PR
+
+### Salida
+
+Fusioné `main` (con el retiro de Stellar/vault global del PR #17) en `feat/inf-02-autorizacion-vault` (PR #20, preexistente). Resolví seis conflictos: en `app-context.ts` quité la composición global/Stellar que esta rama todavía traía (ya retirada en main), conservé el cableado del indexador de cadena (INF-06) y alineé la condición de política de modo inspección con `mode === "full"` de main; en `server.ts` quité tres imports de tipos que quedaron sin uso tras el refactor; en `worker/loop.ts` conservé `ctx.indexer?.processDue()` y quité las llamadas a `ctx.crosschain`/`ctx.vaults` ya retiradas; en `env.ts` y `.env.example` combiné las variables nuevas de ambos lados; en `README.md` conservé la sección de INF-04 actualizada de main y añadí la de INF-02 después, corrigiendo una frase que había quedado contradictoria ("sin vault global" vs. "cae al vault global"). Una prueba (`inf-02-authorization.test.ts`) todavía asumía que existía un vault global cuando el routing está apagado; la reescribí para reflejar que ahora nadie entra, ni la clave legacy. Resultado: 464/464 pruebas, typecheck, lint, `git diff --check`, 5/5 Python y 5/5 evidencia Soroban, todo en verde sobre el árbol fusionado.
