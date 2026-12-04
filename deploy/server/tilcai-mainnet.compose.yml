@@ -1,0 +1,29 @@
+# TilcAI mainnet (piloto Optipagos, 2026-12-04). Independiente de /srv/tilcai (testnet):
+# base, claves, puerto y relayer propios. Relayer: el dedicado de Optipagos (/srv/tilcai-optipagos).
+name: tilcai-mainnet
+services:
+  tilcai:
+    image: tilcai/tilcai-api-mainnet:${IMAGE_TAG:?IMAGE_TAG requerido}
+    pull_policy: never
+    restart: unless-stopped
+    env_file: secrets/api.env
+    environment:
+      TILCAI_ENV: mainnet
+      API_HOST: 0.0.0.0
+      API_PORT: "8787"
+      DATABASE_PATH_MAINNET: /data/tilcai-mainnet.db
+    volumes:
+      - data:/data
+    networks: [default, optipagos-relayer]
+    ports:
+      - "127.0.0.1:18787:8787"
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+networks:
+  optipagos-relayer:
+    external: true
+    name: tilcai-optipagos_default
+volumes:
+  data:
