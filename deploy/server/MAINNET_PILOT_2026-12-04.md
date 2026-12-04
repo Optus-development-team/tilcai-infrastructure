@@ -90,6 +90,16 @@ Por decisión de producto: **mainnet = +591 77379190** (`1044392765419850`, "OPT
 (respaldo `backups/.env.before-number-swap-20261204`). Quien escribía al 77379190 ahora opera con
 dinero real y crea una billetera mainnet nueva; sus billeteras de prueba siguen en el 62981087.
 
+## Webhook de WhatsApp (17:55 UTC)
+
+Los números no respondían desde el 30 de noviembre: el webhook de la app de Meta "optus"
+(`865161305887418`) apuntaba a `api-optipagos.optus.lat`, y `optus.lat` expiró el 1 de diciembre;
+la renovación automática del 2 dejó nameservers de Namecheap en lugar de Cloudflare. Se cambió el
+callback a `https://api.optipagos.app/api/v1/webhooks/whatsapp` (mismo túnel/nginx, mismo verify
+token, mismos campos; `message_statuses` llega dentro de `messages`). Meta verificó el endpoint y
+se procesaron mensajes y respuestas `SENT` en mainnet y testnet. Pendiente: restaurar los
+nameservers de Cloudflare en `optus.lat`, rotar el verify token y publicar la app (está en `dev_mode`).
+
 ## Operación
 
 ```sh

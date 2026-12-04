@@ -11307,3 +11307,19 @@ Fondeo detectado (vault 19.944 USDC, operador 0.3 AVAX). Relayer dedicado reacti
 ### Salida
 
 Intercambié los números en saul-optipagos-lor: mainnet = +591 77379190 (`1044392765419850`), testnet = +591 62981087 (`964536136746615`); respaldo del `.env` y backend recreado sano (tarjetas de medios subidas con ambos números). En la rama del backend se alinearon default de `MAINNET_WHATSAPP_PHONE_NUMBER_ID`, `.env.example`, README y fixtures de pruebas (59 pruebas afectadas, typecheck y lint en verde). La app de Meta que usa el backend es "optus" (865161305887418), con webhook `messages` activo; no se pudo leer qué WABAs están suscritas (el system user no tiene lectura del business), así que la entrega de mensajes del 62981087 queda por confirmar con un mensaje real. Runbook actualizado.
+
+## 2026-12-04T17:50:00Z · SaulChoque · Claude Code (Claude Opus 5.5)
+
+- **Sesión:** n/d
+- **Rama:** release/mainnet-pilot-2026-12-04
+- **Repositorios:** tilcai-infrastructure, optipagos-backend
+
+### Prompt
+
+> estan los numeros operativos?, no responden
+> estaban funcionando hace unos dias
+> acepte, verifica
+
+### Salida
+
+Causa: el webhook de la app de Meta "optus" apuntaba a `api-optipagos.optus.lat`; `optus.lat` expiró el 1 de diciembre y la renovación automática dejó nameservers de Namecheap (sin Cloudflare), así que Meta no entregaba mensajes desde el 30 de noviembre. Con la aprobación del usuario, se cambió el callback a `https://api.optipagos.app/api/v1/webhooks/whatsapp` (verificado por Meta, mismos campos salvo `message_statuses`, que llega en `messages`). Verificado: mensajes entrantes procesados y respuestas `SENT` en mainnet y testnet. Pendiente: nameservers de `optus.lat`, rotar el verify token ([REDACTADO]) y publicar la app (dev_mode).
