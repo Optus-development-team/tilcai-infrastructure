@@ -11352,3 +11352,17 @@ Número OPTUS Aut (`1044392765419850`): `whatsapp_commerce_settings` pasó a `is
 ### Salida
 
 Simulación en fork local de Avalanche mainnet (anvil), Aave V3 USDC nativo: approve 55.785 gas (una vez), primer supply 252.461, siguientes 176.759, withdraw ~189.600. Reserva: tasa de depósito 3,80 % APR (ya neta del reserve factor 10 %), utilización ~90 %, supply cap 90 M USDC. Sin comisión de depósito/retiro en Aave. A 7,5 gwei y 6,01 USD/AVAX: ~0,008 USD por depósito y ~0,009 USD por retiro por usuario; con depósitos agrupados en un pool, el costo es por lote y no por usuario. Sin cambios de código ni de infraestructura.
+
+## 2026-12-04T19:05:00Z · SaulChoque · Claude Code (Claude Opus 5.5)
+
+- **Sesión:** n/d
+- **Rama:** release/mainnet-pilot-2026-12-04
+- **Repositorios:** tilcai-infrastructure, optipagos-backend
+
+### Prompt
+
+> pasame las direcciones del vault de testnet de avalanche, el factory y las cuentas sca emitidas en testnet
+
+### Salida
+
+Consulta sin cambios. Fuji: vault Optipagos `0x841dD47Db3124839be1D878DD277e1b07D6932b6`, `TilcaiAccountFactory` `0x55a5b0ed47c5dfb168cfe2b431a56455576d51b8` (implementación `0x8e2BEf4948b0F540548d62f7D69A9e301d3dD773`), verificados con código en cadena. 18 eventos `AccountCreated` de la factory (9 oct – 27 nov 2026); 2 son billeteras `TILCAI_SCA` registradas en Optipagos testnet (`0xe241c2e7…fa60`, `0xd7cc9b29…95e4`).
