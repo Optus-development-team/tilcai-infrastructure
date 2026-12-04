@@ -7013,3 +7013,17 @@ Alineé **17 issues**: Infrastructure #4, #5, #7–#12 y #18; SDK #1–#4; Optip
 La PR incluye la matriz de evidencia y los límites: **INF-02 sigue pendiente para autorizar tenants en producción**, INF-11 implementa P2P e INF-12 la compra completa. No hice merge, cierre ni despliegue; falta revisión cruzada del candidato remoto antes de aceptarlo.
 
 El historial está registrado y `optipagos-plan.json` quedó fuera de los cambios.
+
+## 2026-12-04T06:04:26Z · SaulChoque · Claude Code (Sonnet 5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-06-indexador-recuperacion
+- **Repositorios:** Optus-development-team/tilcai-infrastructure
+
+### Prompt
+
+> genial, continua
+
+### Salida
+
+Al revisar el PR #20 (INF-02) para seguir con la issue #4 noté que dependía de un PR #19 (INF-06) que aparecía cerrado sin mergear. Encontré la causa: al mergear el PR #17 con `--delete-branch`, borré `feat/inf-04-ruteo-vaults`, que era la rama base de #19 — GitHub lo cerró automáticamente como efecto colateral, sin perder commits (la rama `feat/inf-06-indexador-recuperacion` seguía intacta). Lo repararé: recreé temporalmente la rama base para poder reabrir #19, lo reapunté a `main`, borré la rama temporal de nuevo, y fusioné `main` en `feat/inf-06-indexador-recuperacion` resolviendo los mismos conflictos de retiro de Stellar/vault global que en la rama de INF-02 (más un bucle muerto adicional en el descubrimiento de objetivos del indexador, ya sin `LEGACY_TENANT_ID`). Resultado: 457/457 pruebas, typecheck, lint, `git diff --check`, 5/5 Python y 5/5 evidencia Soroban en verde sobre el árbol fusionado. Falta: subir la rama, correr CI en GitHub, y una vez en verde, retomar el PR #20 (INF-02), que a su vez necesitará fusionar esta rama actualizada de INF-06 como su propia base.
