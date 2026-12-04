@@ -46,6 +46,10 @@ export const DISABLED_VAULT_POLICY: Capability = {
   resubmissionEnabled: false,
   inspectionEnabled: false,
 };
+/** Mainnet networks of this runtime; everything else is a testnet. */
+export const vaultEnvironment = (network: string): "mainnet" | "testnet" =>
+  ["eip155:43114", "stellar:pubnet"].includes(network) ? "mainnet" : "testnet";
+
 export interface VaultDeps {
   repo: VaultRepository;
   vault: VaultPort;
@@ -58,6 +62,8 @@ export interface VaultDeps {
   policy?: Capability;
   transactionsEnabled?: boolean;
   identity?: VaultIdentity;
+  /** Set when the service belongs to one tenant's registry vault: it never admits or processes another tenant's payments. */
+  tenantId?: string;
   options: {
     pollMs: number;
     minConfirmations: number;
@@ -77,9 +83,7 @@ export class VaultDisbursementService {
     )
       throw new Error("minConfirmations must be a positive integer");
     const network = d.network.id;
-    const environment = ["eip155:43114", "stellar:pubnet"].includes(network)
-      ? "mainnet"
-      : "testnet";
+    const environment = vaultEnvironment(network);
     const asset = network.startsWith("eip155:")
       ? {
           family: "evm",
@@ -139,21 +143,24 @@ export class VaultDisbursementService {
         `vault ${operation} disabled`,
       );
   }
-  async status(): Promise<
+  async status(allowMissingSender = false): Promise<
     VaultStatus & {
-      relayer: string;
+      relayer: string | null;
       operatorIsRelayer: boolean;
       pendingAtomic: bigint;
     }
   > {
     const [status, relayer] = await Promise.all([
       this.d.vault.status(),
-      this.d.submitter.sender(),
+      this.d.submitter.sender().catch((error: unknown) => {
+        if (!allowMissingSender) throw error;
+        return null;
+      }),
     ]);
     return {
       ...status,
       relayer,
-      operatorIsRelayer: sameAddress(
+      operatorIsRelayer: relayer !== null && sameAddress(
         status.operator,
         relayer,
         this.identity.asset.family,
@@ -167,10 +174,12 @@ export class VaultDisbursementService {
   }
   async inspectStatus() {
     this.allow("INSPECT");
-    return this.status();
+    return this.status(true);
   }
   /** Identity and tenant come from the registry and authenticated caller, never from JSON. */
   async create(value: unknown, tenantId: string): Promise<VaultCreationResult> {
+    if (this.d.tenantId !== undefined && tenantId !== this.d.tenantId)
+      throw new DomainError("FORBIDDEN", "vault belongs to another tenant");
     let input: VaultDisburseInput;
     try {
       input = parseVaultDisburseInput(value);
@@ -325,7 +334,13 @@ export class VaultDisbursementService {
       this.now(),
       limit,
       this.identity.asset.network,
-      { address: this.identity.address, asset: this.identity.asset },
+      {
+        address: this.identity.address,
+        asset: this.identity.asset,
+        vaultId: this.identity.vaultId,
+        version: this.identity.version,
+        ...(this.d.tenantId !== undefined ? { tenantId: this.d.tenantId } : {}),
+      },
     );
     for (const work of due) {
       try {
@@ -544,7 +559,11 @@ export class VaultDisbursementService {
   }
   private assertAdapter(d: VaultDisbursement) {
     // Frozen payments from a previous address require their original adapter; never submit through the new vault.
+    // The logical vault, its version and the tenant must match as well: the same address can be registered again.
     if (
+      d.vault.vaultId !== this.identity.vaultId ||
+      d.vault.version !== this.identity.version ||
+      (this.d.tenantId !== undefined && d.tenantId !== this.d.tenantId) ||
       !sameAddress(
         d.vault.address,
         this.identity.address,

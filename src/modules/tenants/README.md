@@ -230,3 +230,55 @@ IDs and schema from the target database before deployment.
 
 See [decision and plan](../../../docs/third-party-auth-plan.md) and
 [runbook](../../../docs/third-party-credentials.md) for the OAuth boundary and integration.
+
+## Beta: EVM vault routing by tenant (INF-04)
+
+The beta composes only EVM tenant vaults. No global vault service, automatic import of environment
+vault addresses, global policy inheritance, Stellar account provider or EVM→Stellar CCTP sender is
+composed. Historical adapters remain available as source for a future milestone, not as runtime fallbacks.
+`BUSINESS_VAULTS_ENABLED` is ignored at startup; register tenant vaults explicitly with the admin CLI.
+`VAULT_POLICY_JSON` is not used by the beta router.
+
+`VAULT_REGISTRY_ROUTING=false` closes new admissions and active-vault reads; it never enables the
+old global path. Registered frozen obligations remain accessible for GET and inspection through their
+original identity. Writes also require explicit capabilities and, on mainnet, the transaction switch.
+Before activation, inventory and resolve/archive historical global/Stellar obligations outside this runtime.
+Do not rewrite their identities or allow an uncertain payment to be retried from a replacement vault.
+
+- Admission resolves the ACTIVE tenant/environment/network/asset registry slot. A missing slot fails.
+- The worker and inspection use the frozen tenant/vaultId/version/address/asset. Retired registered
+  versions remain supported. Unregistered global identities cannot construct a runtime adapter.
+- GET and inspection need no submitter. Status reports `relayer: null` when unavailable; admission
+  still requires a sender. Inspection services close ADMIT/SUBMIT/RESUBMIT even with a relayer.
+- `VAULT_TENANT_POLICIES_JSON` contains complete Capability objects, keyed by
+  `tenantId:network:vaultId:version` (first priority) or `tenantId:network` (default).
+  Every tenant, including the operator tenant, requires an explicit policy. No entry means all operations
+  disabled. Restart API and worker after changing policy. A retired version can keep INSPECT while
+  its writes are disabled independently of its replacement.
+- Stellar vault/CCTP HTTP operations reject with NETWORK_OR_ASSET. `/v1/routes` advertises no
+  CCTP routes. Health and readiness advertise/require EVM only. `stellar`, `xpay`, `e2e:gasless`
+  and `mainnet:stellar` commands are retired. Direct vault CLI operations require `--vault` explicitly.
+
+### Acceptance evidence and remaining phases
+
+| INF-04 criterion | Evidence |
+| --- | --- |
+| Registry identity, no global fallback | `inf-04-routing.test.ts`: missing registration and frozen identity membership |
+| HTTP → selection → SQLite → worker, two tenants | Shared HTTP handlers mounted with real registry authentication, tenant-scoped fixture keys, real router/services/repository and real worker; chain/relayer doubles |
+| No foreign reads/reconcile or idempotency collisions | Same key/reference across both tenants; foreign IDs return 404; each chain receives exactly one payment |
+| Retired version and independent capabilities | Rotation, accepted attempts, containment of retired version while replacement settles |
+| Read without submitter, no timeout resend | GET with the composition root and mocked chain; accepted/unknown attempts stay visible |
+| Quotas/backoff/readiness | Isolated queues and recovery tests; EVM readiness checks; Stellar rejection |
+
+Production vault routes remain operator-only until INF-02 implements vault scopes and tenant authorization.
+The two-tenant handler test deliberately does not certify that authorization boundary. No test-only bypass
+is added to the production server. INF-04 does not wait for INF-02 to close; rollout must wait for its gates.
+
+BOB→USDC orchestration is INF-12 (#9), local wallet A→B is INF-11 (#8). Their completion is not claimed
+by these vault-runtime tests. A→B must not spend a business vault's balance. Beta vault liquidity is
+prefunded by the tenant or its provider; no automatic TilcAI credit or cross-tenant borrowing.
+Generic historical deployment/preflight scripts under `contracts/soroban` and the full-protocol
+`mainnet:preflight` / `relayer:check` tools are not beta capability gates. Use EVM `/ready` and the
+tenant-specific Optipagos vault preflight; do not infer Stellar compatibility from archived tooling.
+
+INF-09 rehearses historical-ledger recovery and migration, INF-10 installs/activates; neither was executed.

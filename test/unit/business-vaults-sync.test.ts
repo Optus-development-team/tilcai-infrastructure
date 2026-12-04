@@ -149,14 +149,14 @@ test("two real application startups sync configured vaults once and a disabled s
       try {
         if (n === 0) expected = rows(ctx.db);
         else assert.deepEqual(rows(ctx.db), expected);
-        assert.equal(rows(ctx.db).length, 1);
+        assert.equal(rows(ctx.db).length, 0, "beta never imports global configuration automatically");
         assert.equal(ctx.vault, null, "registry metadata alone does not enable a payment service");
       } finally { ctx.resources.stop(); ctx.db.close(); }
     }
   } finally { cleanup(); }
 });
 
-test("optional sync failure is logged without raw error contents and does not prevent existing services from starting", () => {
+test("beta ignores optional global sync without executing its failing trigger", () => {
   const { dir, cleanup } = tempDir();
   try {
     const path = join(dir, "startup-failure.db");
@@ -170,10 +170,11 @@ test("optional sync failure is logged without raw error contents and does not pr
       const ctx = createAppContext("registry-sync-test", config({ DATABASE_PATH: path, VAULT_FUJI: ADDRESS_A, VAULT_MONAD_TESTNET: ADDRESS_B }));
       try {
         assert.deepEqual(rows(ctx.db), []);
-        assert.ok(ctx.crosschain && ctx.accounts && ctx.tenants, "existing services still compose normally");
+        assert.ok(ctx.accounts && ctx.tenants, "tenant services still compose");
+        assert.equal(ctx.crosschain, null, "retired Stellar runtime is not composed");
       } finally { ctx.resources.stop(); ctx.db.close(); }
     } finally { process.stderr.write = original; }
-    assert.match(logged, /optional legacy vault registry sync failed; continuing startup/);
+    assert.doesNotMatch(logged, /optional legacy vault registry sync failed; continuing startup/);
     assert.ok(!logged.includes("never-log-this-fixture-marker"));
     assert.ok(!logged.includes(ADDRESS_A) && !logged.includes(ADDRESS_B));
   } finally { cleanup(); }

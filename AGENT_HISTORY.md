@@ -6164,6 +6164,21 @@ Si el perfil de mainnet ya existe, indícame su ubicación. Me hace falta la bas
 ### Salida
 
 Se añadió `VaultDisbursementService.releaseReservation` (liberación explícita y verificada, solo NO_LIABILITY): exige obligación FAILED con reserva HELD, el servicio de su vault congelado y que la cadena muestre el id sin pagar; libera la capacidad pero no la referencia comercial; sin ruta HTTP (INF-02 autoriza). 3 pruebas nuevas; dos mutaciones (quitar la verificación en cadena y quitar la guarda de estado) hacen fallar la suite. typecheck, lint y 427/427 con un Core 0.3.0 local. Se subió al PR #16, se publicó la corrección del comentario anterior (la liberación sí existía en Core y en el repositorio; faltaba la operación verificada del servicio) y se lanzó el CI manual de la rama. REFUND_CONFIRMED no se ofrece (requiere un adaptador de reembolsos de confianza).
+
+## 2026-12-03T19:41:50Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> ok ahora inicializa con la issue https://github.com/Optus-development-team/tilcai-infrastructure/issues/5#issue-6736223845 pero en otra rama para que no tengan conflictos y levanta lo que es la pr
+
+### Salida
+
+INF-04 implementada en rama nueva apilada sobre INF-03: `VaultRouter` (selección por tenant/vaultId/versión/dirección/activo sin respaldo global), guardas de tenant y versión en `create`/`step`/`listDue`, servicio de solo lectura sin relayer (GET e inspección no envían), política por tenant y red, bandera `VAULT_REGISTRY_ROUTING` apagada por defecto, worker y API cableados. 435/435 pruebas (8 nuevas en `test/unit/inf-04-routing.test.ts`), lint y typecheck limpios; tres mutaciones rompen la suite. Límites: las rutas `/v1/vault` siguen solo para el operador (INF-02), Stellar sigue en el servicio global, sin despliegue (INF-09/INF-10).
+Se añadió `VaultDisbursementService.releaseReservation` (liberación explícita y verificada, solo NO_LIABILITY): exige obligación FAILED con reserva HELD, el servicio de su vault congelado y que la cadena muestre el id sin pagar; libera la capacidad pero no la referencia comercial; sin ruta HTTP (INF-02 autoriza). 3 pruebas nuevas; dos mutaciones (quitar la verificación en cadena y quitar la guarda de estado) hacen fallar la suite. typecheck, lint y 427/427 con un Core 0.3.0 local. Se subió al PR #16, se publicó la corrección del comentario anterior (la liberación sí existía en Core y en el repositorio; faltaba la operación verificada del servicio) y se lanzó el CI manual de la rama. REFUND_CONFIRMED no se ofrece (requiere un adaptador de reembolsos de confianza).
 > el relayer que publicara el vault funjira como owner?
 
 ### Salida
@@ -6732,3 +6747,255 @@ Reencuadré el ítem pendiente: la base correcta para el alta es `saul-tilcai-lo
 ### Salida
 
 Confirmé los cambios pendientes en el árbol de trabajo (el párrafo del límite por usuario en `deploy/OPTIPAGOS_VAULT.md` y el historial de prompts de Codex de esta misma rama, ambos sin commitear) y los guardé en un commit sobre `feat/inf-05-optipagos-vault`, añadiendo también las entradas de historial de los prompts de esta sesión. A continuación cambié a la rama de INF-03 y revisé el PR #16 (detalle en la entrada siguiente).
+
+## 2026-12-03T20:26:12Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> ok como ya seramos esa trabajaemos en la issue de inf-04 que ya estaba haciendo cambiate de rama y ve que le falta o si ya esta para seguir continuando
+
+### Salida
+
+Rama de INF-04 actualizada con `main` (INF-03 y INF-05 ya fusionados). Revisión frente a los criterios de #5: faltaban pruebas de backoff, cuota por vault y readiness con la bandera encendida, y el router no aislaba el fallo de un vault. Añadido el aislamiento por vault en `VaultRouter.processDue` y 2 pruebas nuevas (10 en `test/unit/inf-04-routing.test.ts`); 437/437, lint y typecheck limpios. Límites: `/v1/vault` sigue solo para el operador (INF-02), Stellar en el servicio global, política por tenant y red (no por vault individual), sin despliegue (INF-09/INF-10).
+
+## 2026-12-04T04:06:12Z · SaulChoque · Codex GPT-6
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> me solicitaron revision en esta pr [https://github.com/Optus-development-team/tilcai-infrastructure/tree/feat/inf-04-ruteo-vaults](https://github.com/Optus-development-team/tilcai-infrastructure/tree/feat/inf-04-ruteo-vaults) asignada a la issue [https://github.com/Optus-development-team/tilcai-infrastructure/issues/5#event-27137798391](https://github.com/Optus-development-team/tilcai-infrastructure/issues/5#event-27137798391)\
+> revisa si cumple para ser mergeada a main y cerrar la issue, recuerda cambiar a la branch respectiva y actualizar cambios remotos
+
+### Salida
+
+No recomiendo mergear todavía la [PR #17](https://github.com/Optus-development-team/tilcai-infrastructure/pull/17) ni cerrar la issue #5.
+
+Encontré estos bloqueos con `VAULT_REGISTRY_ROUTING=true`:
+
+1. **[P1] Se rompe el tráfico Stellar existente.** El POST de desembolsos pasa cualquier activo al router, que rechaza los de Stellar. Además, inspect/reconcile de obligaciones Stellar usan ese router, cuyo constructor de servicios solo acepta redes EVM. Deben conservar la selección del servicio global Stellar. Ver [server.ts:341](src/apps/api/server.ts#L341), [server.ts:320](src/apps/api/server.ts#L320) y [app-context.ts:262](src/app-context.ts#L262).
+
+2. **[P2] Consultar el vault sigue requiriendo submitter.** `GET /v1/vault` usa `forAdmission()`, que solicita modo `full`; sin relayer, el constructor rechaza ese modo antes de inspeccionar la cadena. El adaptador de solo lectura existe, pero esta ruta no lo utiliza. Incumple el requisito de GET e inspección sin submitter. Ver [server.ts:332](src/apps/api/server.ts#L332), [router.ts:61](src/modules/vault/router.ts#L61) y [app-context.ts:264](src/app-context.ts#L264).
+
+3. **[P1] Falta control de capacidades por vault.** La política se busca únicamente con `tenantId:network`. Un vault retirado y su reemplazo heredan las mismas capacidades: no se puede detener SUBMIT/RESUBMIT del anterior y mantener habilitado el nuevo, conservando INSPECT. La issue exige flags por tenant/vault. Ver [app-context.ts:266](src/app-context.ts#L266).
+
+Validación: **437/437 pruebas pasan**, `npm run typecheck` y `npm run lint` pasan. La suite actual no cubre estos escenarios de composición. Las dependencias #2 y #3 están cerradas; GitHub indica que la PR es mergeable, pero no muestra checks automatizados.
+
+Dejé la rama `feat/inf-04-ruteo-vaults` actualizada desde `origin`, en `366e943`. Registré la revisión en `AGENT_HISTORY.md`; conservé `optipagos-plan.json` sin modificar. No publiqué una review ni hice merge o cierre.
+
+## 2026-12-04T04:26:40Z · SaulChoque · Codex GPT-6
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> genial, comenta estos datos en la PR y comienza a corregirlos, analizar si cumplen con los criterios de la PR  y a realizar pruebas
+> explicame mas a detalle los bloqueos con la PR
+
+### Salida
+
+Publiqué los [hallazgos](https://github.com/Optus-development-team/tilcai-infrastructure/pull/17#issuecomment-7401235781) y la [actualización con resultados](https://github.com/Optus-development-team/tilcai-infrastructure/pull/17#issuecomment-7401279380) en la PR.
+
+Las correcciones están preparadas localmente en `feat/inf-04-ruteo-vaults`, sin commit ni push.
+
+Los bloqueos, en detalle:
+
+1. **Stellar perdía su servicio.** Al activar el router, las altas Stellar entraban al selector exclusivo EVM y fallaban con 400; inspect/reconcile tampoco encontraban adaptador. Ahora esas operaciones conservan el servicio global Stellar. La regresión verifica alta HTTP, GET, inspección sin envío y reconcile con un envío usando dobles de cadena/relayer.
+
+2. **La lectura dependía del relayer en dos puntos.** GET seleccionaba modo `full`, que exige submitter; además, consultar el estado pedía su dirección incluso en modo lectura. Ahora selecciona `inspect` y permite consultar la cadena sin sender, devolviendo `relayer: null`. La admisión conserva esa exigencia. El modo inspect cierra ADMIT/SUBMIT/RESUBMIT.
+
+3. **La política afectaba conjuntamente a versiones distintas.** Con una sola clave tenant/red, contener un vault retirado también detenía su reemplazo. Añadí overrides completos por `tenantId:network:vaultId:version`, prioritarios sobre el default tenant/red. La prueba del worker confirma que el anterior queda pendiente sin enviar, conserva inspección y el reemplazo liquida su pago. Cambiar políticas requiere reiniciar los procesos.
+
+**Validación:** las tres regresiones fallaron antes del arreglo y pasan después. Resultado completo: **441/441 pruebas**, typecheck, lint y `git diff --check` limpios.
+
+**Aceptación:** los tres hallazgos están corregidos y cubiertos localmente. Todavía no corresponde cerrar #5: falta incorporar y revisar estos cambios en el candidato remoto y acreditar el flujo HTTP completo con dos tenants/vaults. Actualmente se prueba un tenant por HTTP y dos mediante router/base compartida; la autorización de esas rutas está prevista en INF-02. No se desplegó ni activó nada.
+
+Registré el trabajo en `AGENT_HISTORY.md` y conservé `optipagos-plan.json` sin modificar.
+
+## 2026-12-04T04:53:32Z · SaulChoque · Codex GPT-6
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> genial, esto es suficiente para mergear la PR y cerrar la issue? si es asi realiza estas acciones
+
+### Salida
+
+**Todavía no es suficiente; no hice merge ni cerré la issue.**
+
+Verifiqué el remoto: la PR #17 sigue en `366e943`, sin nuestras correcciones. Los arreglos y sus pruebas permanecen únicamente en el árbol local; mergear ahora incorporaría los fallos detectados.
+
+Además, falta acreditar API → selección → persistencia → worker con **dos tenants/vaults**, como exige #5. Las 441 pruebas pasan, pero la cobertura actual combina un tenant por HTTP con dos mediante el router.
+
+Corrijo una precisión anterior: **INF-02 no es una dependencia de cierre de INF-04**; la propia issue lo establece. La evidencia pendiente debe prepararse con dobles de autenticación adecuados sin esperar a esa entrega.
+
+Para habilitar el merge faltan esa prueba, incorporar las correcciones al candidato remoto y revisar el resultado. Que GitHub muestre `MERGEABLE` solo confirma ausencia de conflictos; no acredita aceptación funcional.
+
+## 2026-12-04T04:55:51Z · SaulChoque · Codex GPT-6
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> traza un plan para implementar estas acciones pendientes
+
+### Salida
+
+El plan es completar la evidencia de INF-04 y después actualizar y validar el candidato de la PR #17. El merge queda condicionado a esos resultados.
+
+1. **Preparar una prueba HTTP con dos tenants.** Extraer el registro de las rutas de vault a un módulo con dependencias explícitas, manteniendo la autorización actual en producción. El montaje de prueba usará identidades autenticadas ficticias y los mismos handlers, router, servicios y SQLite reales. Esto verifica integración sin implementar ni esperar a INF-02; no acredita su autorización de producción.
+
+2. **Probar el recorrido completo y el aislamiento.** Registrar dos tenants con vaults distintos en la misma red; crear pagos por HTTP usando la misma clave de idempotencia y referencia en ambos. Verificar identidad persistida, procesamiento del worker y liquidación por el adaptador correcto. Comprobar que un tenant no lee ni concilia pagos del otro y que uno sin registro nunca usa el vault global.
+
+3. **Completar los escenarios de seguridad operativa.** Cubrir rotación con intentos aceptados, política independiente por versión, inspección sin submitter y ausencia de reenvío por timeout. Mantener las regresiones Stellar y comprobar cuotas/backoff y tráfico legacy con routing encendido y apagado. Revisar qué evidencia existente cubre BOB→USDC y usuario A→B en C-Chain; añadir la que falte al alcance de código con dobles, sin operaciones reales.
+
+4. **Validar y documentar aceptación.** Ejecutar pruebas específicas, suite completa, typecheck, lint y revisión del diff. Preparar una matriz de cada criterio de #5 con su prueba y resultado, distinguiendo integración del runtime, autenticación simulada y ensayos de despliegue posteriores. Mantener las capacidades nuevas apagadas por defecto.
+
+5. **Actualizar la PR.** Incorporar correcciones, pruebas, documentación e historial en commits de la rama; excluir `optipagos-plan.json`. Publicar los cambios y actualizar la descripción y los comentarios con el SHA probado y la evidencia. Obtener la revisión cruzada exigida por la issue.
+
+6. **Mergear y cerrar solo al cumplir los gates.** Verificar checks del SHA remoto, resolución de hallazgos y ausencia de conflictos con main. Entonces hacer merge y comprobar el cierre de #5, enlazando la evidencia si requiere cierre manual. Sin desplegar ni activar la instancia: eso corresponde a INF-09/INF-10.
+
+La condición de salida será un candidato remoto probado y revisado que cumpla cada criterio de INF-04, no únicamente una suite local en verde.
+
+## 2026-12-04T04:59:27Z · SaulChoque · Codex GPT-6
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> es necesario mantener compatibilidad con los vaults universales via http? estos no seran usados mas en mainnet y testnet, en su lugar se usara el nuevo modelo de vaults separados por tenants
+
+### Salida
+
+**No. Con esa decisión, no hace falta mantener por HTTP la admisión de pagos nuevos mediante vaults universales**, ni en mainnet ni en testnet. Ajustaré el plan al modelo exclusivo por tenant.
+
+La API debería resolver siempre el vault registrado para el tenant autenticado. Si no existe, rechazar la operación sin fallback global. Las rutas pueden mantenerse, pero su selección debe depender del tenant y del registro, no de una dirección universal configurada por red.
+
+Hay una distinción importante: **retirar la admisión global no elimina las obligaciones existentes**. Si quedan pagos pendientes o intentos aceptados en vaults anteriores, deben conservar su identidad y poder consultarse y conciliarse con su adaptador original. No deben trasladarse al nuevo vault ni reenviarse por timeout. Si se demuestra que no existen esas obligaciones en ambos entornos, también puede retirarse ese soporte residual.
+
+Esto cambia la revisión y el plan:
+
+- El bloqueo por romper nuevas altas HTTP del vault global Stellar deja de aplicar bajo el nuevo alcance. La solución debe definir el soporte de Stellar por tenant si esa red continúa incluida; actualmente el router del registro solo admite EVM.
+- Los bloqueos de lectura sin submitter y capacidades independientes por vault siguen vigentes.
+- La prueba principal será HTTP → vault del tenant → persistencia → worker, con dos tenants y sin fallback universal.
+- Hay que actualizar la PR y #5: hoy exigen conservar tráfico legacy y composición EVM+Stellar. La aceptación debe reflejar explícitamente la retirada de los vaults globales y el tratamiento de pagos anteriores.
+
+La restauración local del HTTP global Stellar deja de ser la dirección adecuada para este nuevo alcance; deberá revisarse antes de publicar los cambios.
+
+## 2026-12-04T05:05:01Z · SaulChoque · Codex GPT-6
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> stellar se integrara a este nuevo flujo (vault - tennant) en un futuro, pero no ahora, por ahora tilcai solo funcionara con el modelo de vaults propuesto
+> esto significa que DE MOMENTO, stellar dejara de ser compatible hasta que se implemente su flujo de vaults por tennants en un milestone proximo, esto para dejar de mantener versiones legacy y avanzar a una verdadera version beta
+> realliza estos comentarios en la PR para informar a jhamil y prevenir que siga avanzando con otra solucion
+> traza un plan teniendo en cuenta estos cambios
+
+### Salida
+
+[Comenté el cambio de alcance en la PR #17](https://github.com/Optus-development-team/tilcai-infrastructure/pull/17#issuecomment-7401986189), mencionando a **@JHAMILCALI** e indicando que no continúe con compatibilidad global ni una solución Stellar alternativa.
+
+Queda comunicado: **beta con vaults EVM por tenant; Stellar queda temporalmente fuera hasta su integración por tenant en un próximo milestone.** Esto sustituye mi recomendación anterior de restaurar el HTTP global Stellar.
+
+El plan actualizado es:
+
+1. **Alinear PR e issue #5.** Actualizar los criterios para retirar compatibilidad global/Stellar y conservar aislamiento, identidad congelada y capacidades por vault. Sus descripciones aún no fueron modificadas.
+2. **Unificar el runtime.** API y worker seleccionarán exclusivamente vaults del registro por tenant. Sin registro, se rechaza; desactivar una bandera no debe restaurar el modelo global. Las capacidades de pago seguirán apagadas por defecto.
+3. **Deshabilitar Stellar explícitamente.** Revisar rutas, CLI, configuración, composición y readiness, incluidos flujos crosschain que lo requieran. Rechazar operaciones no soportadas sin enviar ni generar trabajos que queden esperando.
+4. **Reorientar las correcciones locales.** Conservar lectura sin submitter y políticas por vault/versión. Retirar la restauración del servicio global Stellar y probar su rechazo explícito.
+5. **Completar pruebas de aceptación.** Dos tenants/vaults EVM por HTTP → persistencia → worker; aislamiento, idempotencia, rotación, inspección, timeout y cuotas. Revisar BOB→USDC y A→B en C-Chain para detectar dependencias de Stellar antes de acreditar esos criterios.
+6. **Publicar y revisar.** Ejecutar suite, typecheck y lint; adjuntar matriz de evidencia, subir el candidato y obtener revisión cruzada. Mergear y cerrar únicamente al cumplir el alcance actualizado.
+
+Antes de activar la beta habrá que inventariar y resolver las obligaciones anteriores: retirar compatibilidad no permite perderlas ni reenviarlas desde otro vault. Esa transición operativa no exige mantener caminos legacy dentro del runtime beta.
+
+Por ahora publiqué el comentario y el plan; no hice cambios adicionales al runtime, merge ni despliegue.
+
+## 2026-12-04T05:08:16Z · SaulChoque · Codex GPT-6
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> esto me lleva a la pregunta, en el caso de los desembolsos BOB - USDC y otras monedas FIAT a futuro, es mejor tener un vault para la conversion separado por tenant o uno global para todas las empresas? (que cada empresa traiga su liquidez o que tilcai se encargue de ella?)
+
+### Salida
+
+**Para la beta recomiendo vaults por tenant, con liquidez prefinanciada por cada empresa o por su proveedor.** Más adelante TilcAI puede ofrecer liquidez como servicio manteniendo esa separación.
+
+Son dos decisiones distintas:
+
+- **Dónde se ejecutan y aíslan los desembolsos:** vault por tenant.
+- **Quién aporta el USDC:** la empresa, un proveedor de liquidez o TilcAI.
+
+Que TilcAI aporte USDC no obliga a volver a un vault universal.
+
+| Modelo | Ventaja | Coste o riesgo principal |
+|---|---|---|
+| Cada empresa financia su vault | Límites y disponibilidad separados; menor necesidad de capital de TilcAI | Más capital inmovilizado y reposiciones por empresa |
+| TilcAI aporta liquidez a vaults separados | Mejor experiencia para la empresa y control por tenant | TilcAI asume capital, reposición y exposición al cobro fiat |
+| Un fondo común desembolsa para todos | Puede aprovechar mejor la liquidez agregada | Una empresa puede agotar capacidad de otras si las reservas y límites fallan; aumenta la dependencia del ledger compartido |
+
+Esta comparación es una recomendación de diseño. Como referencia general, los principios del BIS distinguen riesgos de liquidez y liquidación y recomiendan recursos líquidos suficientes para cumplir las obligaciones; no determinan por sí solos qué arquitectura debe usar TilcAI. [BIS: principios para infraestructuras financieras](https://www.bis.org/committees/cpmi/pfmi/overview)
+
+**En BOB→USDC, el vault desembolsa USDC; no convierte por sí mismo los bolivianos.** La conversión necesita una cotización y una contraparte que reciba el fiat y entregue o reponga USDC.
+
+Por ejemplo, una empresa puede tener USDC prefinanciado en su vault. Cuando se confirma un cobro BOB conforme a la política del proveedor, TilcAI fija la obligación según la cotización aceptada, reserva USDC y lo desembolsa desde ese vault. La reposición ocurre por separado. Si TilcAI adelanta USDC antes de recibir el fiat, está aportando financiación y asumiendo exposición al cobro; debe ser una decisión explícita con límites.
+
+Para implementar esto propondría:
+
+1. **Beta:** un vault por tenant/red/activo, sin crédito automático ni uso del saldo de otro tenant. No admitir una obligación sin capacidad disponible reservable.
+2. **Contabilidad:** registrar por operación tenant, cotización y vencimiento, importe/moneda fiat, USDC comprometido, comisiones, proveedor de liquidez y referencias de cobro/desembolso. Una reserva USDC no demuestra que el fiat se cobró.
+3. **Evolución:** añadir proveedores de liquidez por tenant, incluido TilcAI. Si TilcAI usa tesorería central propia para abastecer vaults, registrar cada asignación y reposición; los desembolsos siguen aislados.
+
+Para futuras monedas fiat, separaría los corredores —por ejemplo BOB→USDC y otra moneda→USDC— en cotizaciones, proveedores, conciliación y límites. **No hace falta otro contrato por cada moneda fiat si todos desembolsan el mismo USDC en la misma red**, salvo que necesiten aislamiento adicional.
+
+Mi elección sería: **TilcAI opera la infraestructura durante la beta; la liquidez propia de TilcAI se añade después como producto opcional.** Así validamos pagos y aislamiento antes de asumir también el negocio de tesorería.
+
+## 2026-12-04T05:17:34Z · SaulChoque · Codex GPT-6
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-04-ruteo-vaults
+- **Repositorios:** tilcai-infrastructure (código); metadatos de issues en tilcai-sdk y optipagos-backend
+
+### Prompt
+
+> Comprendo, mantengamos el camino con vaults separados, comienza a implementar el plan que esbozaste antes
+> analiza las issues posteriores y verifica que queden alineadas con este plan
+
+### Salida
+
+Implementé los cambios y los publiqué en la [PR #17](https://github.com/Optus-development-team/tilcai-infrastructure/pull/17).
+
+- Runtime EVM por tenant, sin fallback global ni ejecución Stellar/CCTP.
+- Lectura sin submitter y políticas independientes por vault/versión.
+- Prueba HTTP → registro → SQLite → worker real con dos tenants y rechazo de accesos cruzados.
+- Obligaciones globales históricas conservadas, bloqueadas para ejecución beta y pendientes de recuperación antes de activar.
+
+Validación local: **444/444 pruebas**, typecheck, lint y revisión del diff correctos. También pasan la integración offline y los checks históricos de CI.
+
+Alineé **17 issues**: Infrastructure #4, #5, #7–#12 y #18; SDK #1–#4; Optipagos #27, #28, #31 y #72. Actualicé los requisitos legacy/Stellar, la financiación por tenant y los límites de cada fase, sin cambiar responsables, fechas ni dependencias. No detecté ciclos en el grafo de dependencias revisado.
+
+La PR incluye la matriz de evidencia y los límites: **INF-02 sigue pendiente para autorizar tenants en producción**, INF-11 implementa P2P e INF-12 la compra completa. No hice merge, cierre ni despliegue; falta revisión cruzada del candidato remoto antes de aceptarlo.
+
+El historial está registrado y `optipagos-plan.json` quedó fuera de los cambios.

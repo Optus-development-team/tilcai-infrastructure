@@ -1,5 +1,12 @@
 # tilcai-infrastructure
 
+> Beta scope: EVM vaults registered per tenant only. Universal/global vault routing and Stellar/CCTP
+> are retired from the runtime, HTTP API and worker. Historical sections below are references, not
+> supported beta capabilities. See [tenant routing and acceptance](src/modules/tenants/README.md#beta-evm-vault-routing-by-tenant-inf-04).
+> Capabilities stay off by default; INF-02 authorizes production tenant access, INF-09 rehearses migration,
+> and INF-10 activates the instance. No implicit TilcAI liquidity or cross-tenant funding.
+
+
 Backend e infraestructura de TilcAI: gateway, rieles de pago (x402 sobre Stellar y USDC crosschain con Circle CCTP V2), vault de desembolsos en Avalanche, cobro con QR Simple (mock), eventos para el tablero de monitorización, integración con el OpenZeppelin Relayer y, por fases, cuentas abstractas, paymasters, ERC-8004, MCP y A2A.
 
 Plan y arquitectura completos: [`documentation/TILCAI_PLAN_ARQUITECTURA_BACKEND_INFRA_2026-10-02.md`](https://github.com/TilcAI/documentation/blob/main/TILCAI_PLAN_ARQUITECTURA_BACKEND_INFRA_2026-10-02.md).

@@ -18,7 +18,7 @@
     "mainnet:preflight": "tsx src/apps/cli/mainnet-preflight.ts",
     "mainnet:avalanche": "tsx src/apps/cli/mainnet-avalanche.ts",
     "mainnet:optipagos-vault": "tsx src/apps/cli/mainnet-optipagos-vault.ts",
-    "mainnet:stellar": "bash contracts/soroban/deploy-mainnet.sh",
+    "mainnet:stellar": "tsx src/apps/cli/stellar.ts",
     "sca": "tsx src/apps/cli/sca.ts",
     "vault": "tsx src/apps/cli/vault.ts",
     "qr": "tsx src/apps/cli/qr.ts",
