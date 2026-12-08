@@ -11383,3 +11383,31 @@ Implementados los dos fixes P1 de la revisión de SaulChoque. (1) `VaultDisburse
 ### Salida
 
 Se completó lo pendiente: la actualización del README del onramp (la edición anterior había fallado por saltos de línea) y el commit y push de los fixes a la rama del PR #21. Quedan sin hacer las respuestas en los dos hilos de revisión.
+
+## 2026-12-04T13:00:00Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-12-orden-bob-usdc (PR #21)
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> que es lo que falto en #21 en esa pr
+
+### Salida
+
+Se publicó en la PR #21 el comentario con el resultado del CI manual con Core publicado (ejecución 47330202602: `offline` y `verify` correctos, `deploy` omitido) y se revisó el estado: abierta, mergeable, sin reviews de SaulChoque. Respuesta: lo que falta es no poder activar la compra con dinero real (Baneco y ATC no leen moneda ni cuenta acreditada, así que toda orden real iría a revisión; nada probado contra red o proveedor reales), los reembolsos (#18), el callback (hoy hay sondeo), el pago tardío de una orden ya cerrada, la carrera residual entre reserva y payout, los topes por usuario (INF-05) y la revisión y el merge de Saúl. Hora aproximada; la hora real no se registró.
+
+## 2026-12-08T02:26:09Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-12-orden-bob-usdc (PR #21)
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> sube con los cambios de agen hstory nuevo a la pr sin comentarios
+
+### Salida
+
+Se subieron a la rama de la PR #21 las dos entradas nuevas de `AGENT_HISTORY.md`, sin comentar en la PR. La copia de trabajo del archivo estaba reformateada por algo externo (enlaces entre corchetes, caracteres escapados, `mailto:`) y había perdido dos entradas de HEAD; se descartó esa copia (respaldo fuera del repositorio) y se añadieron las entradas sobre HEAD. Sin cambios de código; no se volvió a ejecutar la suite.
