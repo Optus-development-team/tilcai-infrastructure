@@ -67,12 +67,23 @@ export interface VaultDeps {
   tenantId?: string;
   /** INF-06: the durable chain index. A payout the node's search window no longer shows is found here first. */
   index?: DisbursedIndex;
+  /**
+   * USDC other operations hold on this physical vault without having a payout yet (INF-12 orders), leaving out the one
+   * whose payout is being admitted (only when `conversion` names it). Counted against the balance and the daily limit
+   * like a payout's own hold. May throw to refuse the admission.
+   */
+  heldElsewhere?: (q: { tenantId: string; input: VaultDisburseInput; identity: VaultIdentity }, conversion?: VaultConversion) => bigint;
   options: {
     pollMs: number;
     minConfirmations: number;
     maxAttempts?: number;
     leaseMs?: number;
   };
+}
+
+/** The order whose verified payment this payout delivers. The hook that receives it checks the order itself. */
+export interface VaultConversion {
+  orderId: string;
 }
 
 /** Durable obligations and attempt history use Core's only payment reducer. */
@@ -175,12 +186,27 @@ export class VaultDisbursementService {
       ),
     };
   }
+  /** Throws unless this vault could admit a payment now (policy, mainnet gate): lets a caller refuse before taking a customer's money. */
+  assertAdmissible(): void {
+    this.allow("ADMIT");
+  }
+  /** The recipient as the vault stores and compares it. Throws `INVALID_INPUT` when it cannot be paid. */
+  normalizeRecipient(to: string): string {
+    try {
+      return this.d.vault.parseRecipient(to);
+    } catch {
+      throw new DomainError("INVALID_INPUT");
+    }
+  }
   async inspectStatus() {
     this.allow("INSPECT");
     return this.status(true);
   }
-  /** Identity and tenant come from the registry and authenticated caller, never from JSON. */
-  async create(value: unknown, tenantId: string): Promise<VaultCreationResult> {
+  /**
+   * Identity and tenant come from the registry and authenticated caller, never from JSON.
+   * `conversion` is an in-process capability (the onramp delivering its own verified order); no route passes it.
+   */
+  async create(value: unknown, tenantId: string, conversion?: VaultConversion): Promise<VaultCreationResult> {
     if (this.d.tenantId !== undefined && tenantId !== this.d.tenantId)
       throw new DomainError("FORBIDDEN", "vault belongs to another tenant");
     let input: VaultDisburseInput;
@@ -290,12 +316,13 @@ export class VaultDisbursementService {
         if (!status.operatorIsRelayer)
           throw new DomainError("SERVICE_UNAVAILABLE");
         if (status.paused) throw new DomainError("PAUSED");
+        const held = pending + (this.d.heldElsewhere?.({ tenantId, input, identity: this.identity }, conversion) ?? 0n);
         if (
           amount > status.maxPerDisbursementAtomic ||
-          amount + pending > status.availableTodayAtomic
+          amount + held > status.availableTodayAtomic
         )
           throw new DomainError("PAYMENT_LIMIT");
-        if (amount + pending > status.balanceAtomic)
+        if (amount + held > status.balanceAtomic)
           throw new DomainError("BUDGET");
       });
       if (concurrent) return replay(concurrent);

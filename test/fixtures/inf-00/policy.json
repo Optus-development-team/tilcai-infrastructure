@@ -50,7 +50,7 @@
     }
   ],
   "productionFeeApproved": false,
-  "migrationsLatest": 15,
+  "migrationsLatest": 16,
   "roles": "Vault operator-only. Tenant ID comes from authentication. No tenant vault grants or sponsored quotas implemented.",
   "instanceInspected": true,
   "instanceInspectionEvidence": "https://github.com/Optus-development-team/tilcai-infrastructure/issues/1#issuecomment-7365080323",
