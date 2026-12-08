@@ -69,15 +69,21 @@ export interface VaultDeps {
   index?: DisbursedIndex;
   /**
    * USDC other operations hold on this physical vault without having a payout yet (INF-12 orders), leaving out the one
-   * whose payout is being admitted. Counted against the balance and the daily limit like a payout's own hold.
+   * whose payout is being admitted (only when `conversion` names it). Counted against the balance and the daily limit
+   * like a payout's own hold. May throw to refuse the admission.
    */
-  heldElsewhere?: (q: { tenantId: string; externalRef: string; identity: VaultIdentity }) => bigint;
+  heldElsewhere?: (q: { tenantId: string; input: VaultDisburseInput; identity: VaultIdentity }, conversion?: VaultConversion) => bigint;
   options: {
     pollMs: number;
     minConfirmations: number;
     maxAttempts?: number;
     leaseMs?: number;
   };
+}
+
+/** The order whose verified payment this payout delivers. The hook that receives it checks the order itself. */
+export interface VaultConversion {
+  orderId: string;
 }
 
 /** Durable obligations and attempt history use Core's only payment reducer. */
@@ -196,8 +202,11 @@ export class VaultDisbursementService {
     this.allow("INSPECT");
     return this.status(true);
   }
-  /** Identity and tenant come from the registry and authenticated caller, never from JSON. */
-  async create(value: unknown, tenantId: string): Promise<VaultCreationResult> {
+  /**
+   * Identity and tenant come from the registry and authenticated caller, never from JSON.
+   * `conversion` is an in-process capability (the onramp delivering its own verified order); no route passes it.
+   */
+  async create(value: unknown, tenantId: string, conversion?: VaultConversion): Promise<VaultCreationResult> {
     if (this.d.tenantId !== undefined && tenantId !== this.d.tenantId)
       throw new DomainError("FORBIDDEN", "vault belongs to another tenant");
     let input: VaultDisburseInput;
@@ -307,7 +316,7 @@ export class VaultDisbursementService {
         if (!status.operatorIsRelayer)
           throw new DomainError("SERVICE_UNAVAILABLE");
         if (status.paused) throw new DomainError("PAUSED");
-        const held = pending + (this.d.heldElsewhere?.({ tenantId, externalRef: input.externalRef, identity: this.identity }) ?? 0n);
+        const held = pending + (this.d.heldElsewhere?.({ tenantId, input, identity: this.identity }, conversion) ?? 0n);
         if (
           amount > status.maxPerDisbursementAtomic ||
           amount + held > status.availableTodayAtomic

@@ -20,7 +20,8 @@ export type ReviewReason =
   | "EARLY_PAYMENT"
   | "FUTURE_PAYMENT_TIME"
   | "DUPLICATE_BANK_REFERENCE"
-  | "PAYMENT_NOT_CONFIRMED";
+  | "PAYMENT_NOT_CONFIRMED"
+  | "EVIDENCE_CHANGED";
 
 export interface ReviewRecord {
   reason: ReviewReason;
@@ -123,7 +124,14 @@ export function judgePayment(args: {
   };
 }
 
-export const asCollection = (c: FiatCollection) => ({ provider: c.provider, reference: c.reference, beneficiaryRef: c.beneficiaryRef });
+const EVIDENCE_KEYS = ["provider", "reference", "orderId", "amountMinor", "currency", "beneficiaryRef", "paidAt"] as const;
+
+/** The first field of the evidence the provider shows now that differs from the one stored at verification, if any. */
+export function changedEvidence(stored: FiatPaymentEvidence, now: FiatPaymentEvidence): string | null {
+  return EVIDENCE_KEYS.find((k) => stored[k] !== now[k]) ?? null;
+}
+
+export const asCollection =(c: FiatCollection) => ({ provider: c.provider, reference: c.reference, beneficiaryRef: c.beneficiaryRef });
 
 /** Bolivianos in cents as the QR gateway takes them: a decimal string with two decimals. */
 export function centsToDecimal(cents: string): string {

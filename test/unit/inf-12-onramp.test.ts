@@ -169,6 +169,86 @@ test("el payout lo admite el vault contando las reservas de otras órdenes: no s
   assert.equal((await direct("key-direct-0002", "direct:2", "500000")).httpStatus, 201);
 });
 
+// INF-12 · revisión del PR #21 (P1): la reserva solo se traspasa por la entrega autorizada de la orden, no por un campo del cliente.
+test("un payout directo no excluye la reserva de una orden aunque repita su referencia comercial", async (t) => {
+  const w = await world(t);
+  w.chain(ADDRESS(0xa1)).vault.balance = 1_000_000n;
+  const q = await w.quote(w.t1);
+  await w.order(w.t1, q, "purchase:1");
+  const id = await w.identity(w.t1);
+  const svc = await w.router.forAdmission(w.t1, id.asset);
+  const direct = (key: string, ref: string, amount = "1000000") =>
+    svc.create(parseVaultDisburseInput({ schema: SCHEMA, vaultId: id.vaultId, asset: id.asset, to: BUYER, amountAtomic: amount, externalRef: ref, idempotencyKey: key }), w.t1);
+  await assert.rejects(direct("key-direct-0001", "purchase:1"), code("DUPLICATE"), "la referencia de una orden que retiene no se reutiliza");
+  await assert.rejects(direct("key-direct-0002", "direct:2"), code("BUDGET"), "con otra referencia, la reserva cuenta contra el saldo");
+  await assert.rejects(direct("onramp:onramp_order_x", "direct:3", "1"), code("INVALID_INPUT"), "el espacio de claves onramp: es de las órdenes");
+  assert.equal(w.vaultRepo.pendingIdentities().length, 0, "ningún payout directo se admitió: 1_000_000 comprometidos sobre 1_000_000");
+  assert.equal(w.held(), 1_000_000n);
+});
+
+test("solo la entrega de una orden verificada, con su monto, referencia y clave, puede tomar su reserva", async (t) => {
+  const w = await world(t);
+  const q = await w.quote(w.t1);
+  const { view } = await w.order(w.t1, q, "purchase:1");
+  const id = view.order.id;
+  const svc = w.router.forIdentity(q.vault, w.t1);
+  const body = (over: Record<string, string> = {}) => ({ schema: SCHEMA, vaultId: q.vault.vaultId, asset: q.vault.asset, to: q.to, amountAtomic: q.netAtomic, externalRef: "purchase:1", idempotencyKey: `onramp:${id}`, ...over });
+  await assert.rejects(svc.create(body(), w.t1, { orderId: id }), code("FORBIDDEN"), "la orden aún no está verificada");
+  w.pay(id, q);
+  await w.tick(); // OPEN → VERIFIED
+  await assert.rejects(svc.create(body({ amountAtomic: "999999" }), w.t1, { orderId: id }), code("FORBIDDEN"));
+  await assert.rejects(svc.create(body({ externalRef: "purchase:2" }), w.t1, { orderId: id }), code("FORBIDDEN"));
+  await assert.rejects(svc.create(body({ idempotencyKey: "onramp:other-order" }), w.t1, { orderId: id }), code("FORBIDDEN"));
+  await assert.rejects(svc.create(body(), w.t1, { orderId: "onramp_order_00000000-0000-4000-8000-000000000000" }), code("FORBIDDEN"));
+  assert.equal(w.vaultRepo.pendingIdentities().length, 0);
+  assert.equal((await svc.create(body(), w.t1, { orderId: id })).httpStatus, 201);
+});
+
+// INF-12 · revisión del PR #21 (P1): antes de entregar se revalida la evidencia completa, no solo que siga "pagado".
+const CHANGED: Array<[string, Partial<ReportedPayment>, string]> = [
+  ["otro importe", { amountMinor: "1" }, "PARTIAL_PAYMENT"],
+  ["otra moneda", { currency: "USD" }, "EVIDENCE_UNAVAILABLE"],
+  ["otro beneficiario", { beneficiaryRef: "baneco:ffffffffffffffff" }, "BENEFICIARY_MISMATCH"],
+  ["importe ausente", { amountMinor: null }, "EVIDENCE_UNAVAILABLE"],
+  ["moneda ausente", { currency: null }, "EVIDENCE_UNAVAILABLE"],
+  ["beneficiario ausente", { beneficiaryRef: null }, "EVIDENCE_UNAVAILABLE"],
+  ["referencia bancaria ausente", { bankReference: null }, "EVIDENCE_UNAVAILABLE"],
+  ["fecha de pago ausente", { paidAt: null }, "EVIDENCE_UNAVAILABLE"],
+  ["otra referencia bancaria sin reclamar", { bankReference: "BANK-OTHER-0001" }, "EVIDENCE_CHANGED"],
+];
+for (const [name, over, reason] of CHANGED) {
+  test(`${name} tras VERIFIED: revisión (${reason}), sin payout y con la reserva intacta`, async (t) => {
+    const w = await world(t);
+    const q = await w.quote(w.t1);
+    const { view } = await w.order(w.t1, q);
+    w.pay(view.order.id, q);
+    await w.tick(); // OPEN → VERIFIED
+    assert.equal(w.onramp.get(w.t1, view.order.id).order.fiatStatus, "VERIFIED");
+    w.pay(view.order.id, q, over);
+    await w.cycle();
+    const got = w.onramp.get(w.t1, view.order.id);
+    assert.equal(got.status, "REVIEW");
+    assert.equal(got.review?.reason, reason);
+    assert.equal(w.vaultRepo.pendingIdentities().length, 0, "no se creó payout");
+    assert.equal(w.chain(ADDRESS(0xa1)).submitter.submits.length, 0);
+    assert.equal(w.onrampRepo.order(view.order.id)!.holdState, "HELD");
+    assert.equal(w.onrampRepo.order(view.order.id)!.disbursementId, null);
+    assert.equal(w.has("onramp.order_review").length, 1);
+  });
+}
+
+test("otra fecha de pago dentro de la vigencia tras VERIFIED también va a revisión (EVIDENCE_CHANGED)", async (t) => {
+  const w = await world(t);
+  const q = await w.quote(w.t1);
+  const { view } = await w.order(w.t1, q);
+  w.pay(view.order.id, q);
+  await w.tick();
+  w.pay(view.order.id, q, { paidAt: new Date(w.clock.now().getTime() + 1000).toISOString() });
+  await w.cycle();
+  assert.equal(w.onramp.get(w.t1, view.order.id).review?.reason, "EVIDENCE_CHANGED");
+  assert.equal(w.vaultRepo.pendingIdentities().length, 0);
+});
+
 // ── Evidencia insuficiente: revisión, nunca suposición ───────────────────────
 
 const REVIEWS: Array<[string, Partial<ReportedPayment>, string]> = [
@@ -354,7 +434,7 @@ test("si el proceso cae después de crear el payout y antes de anotarlo, la orde
   await w.cycle(); // verificada
   // El payout ya existe (la clave estable de la orden) pero la orden no lo sabe.
   const svc = w.router.forIdentity(q.vault, w.t1);
-  const crashed = await svc.create({ schema: SCHEMA, vaultId: q.vault.vaultId, asset: q.vault.asset, to: q.to, amountAtomic: q.netAtomic, externalRef: "purchase:1", idempotencyKey: `onramp:${view.order.id}` }, w.t1);
+  const crashed = await svc.create({ schema: SCHEMA, vaultId: q.vault.vaultId, asset: q.vault.asset, to: q.to, amountAtomic: q.netAtomic, externalRef: "purchase:1", idempotencyKey: `onramp:${view.order.id}` }, w.t1, { orderId: view.order.id });
   assert.equal(w.onrampRepo.order(view.order.id)!.disbursementId, null);
   const done = await w.settle(w.t1, view.order.id);
   assert.equal(done.order.disbursement?.id, crashed.disbursement.id);

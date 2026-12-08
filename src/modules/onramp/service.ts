@@ -18,7 +18,7 @@ import type { EventSink } from "../monitor/domain.ts";
 import type { FxService } from "../fx/service.ts";
 import type { VaultRouter } from "../vault/router.ts";
 import type { VaultRepository } from "../vault/repository.ts";
-import { asCollection, centsToDecimal, judgePayment, statusOf, type OrderRecord, type OrderView, type ReviewReason } from "./domain.ts";
+import { asCollection, centsToDecimal, changedEvidence, judgePayment, statusOf, type OrderRecord, type OrderView, type ReviewReason } from "./domain.ts";
 import type { FiatCollector } from "./ports.ts";
 import { StaleOrderError, type SqliteOnrampRepository } from "./repository.ts";
 
@@ -297,9 +297,14 @@ export class OnrampService {
     // The payment must still stand when the USDC goes out: a reversed or withdrawn payment is a review, not a delivery.
     const result = await this.d.collector!.check({ collectionId: o.collectionId! });
     if (result.kind === "unavailable") return void this.reschedule(o, o.deliveryAttempts);
-    const ref = result.kind === "paid" ? result.payment.bankReference : null;
-    if (result.kind !== "paid" || !ref || this.d.repo.referenceOwner(collection.provider, ref) !== o.id)
-      return void this.review(o, "PAYMENT_NOT_CONFIRMED", "the provider no longer confirms the payment", null, ref);
+    if (result.kind !== "paid") return void this.review(o, "PAYMENT_NOT_CONFIRMED", "the provider no longer confirms the payment", null, null);
+    // ...and it must be the payment that was verified: same judgement as at verification, then the same evidence.
+    const payment = result.payment;
+    const owner = payment.bankReference ? this.d.repo.referenceOwner(collection.provider, payment.bankReference) : null;
+    const verdict = judgePayment({ orderId: o.id, quote, collection, payment, now: this.now(), referenceUsedBy: owner });
+    if (!verdict.ok) return void this.review(o, verdict.review.reason, verdict.review.detail, verdict.review.observedAmountMinor, verdict.review.bankReference);
+    const changed = !o.fiatEvidence ? "stored evidence" : owner !== o.id ? "bankReference" : changedEvidence(o.fiatEvidence, verdict.evidence);
+    if (changed) return void this.review(o, o.fiatEvidence ? "EVIDENCE_CHANGED" : "EVIDENCE_UNAVAILABLE", `the evidence is not the one verified: ${changed}`, payment.amountMinor, payment.bankReference);
     // The vault the quote named, also if it was rotated out since; its own policy and capacity apply.
     const service = this.d.router.forIdentity(quote.vault, o.tenantId, "full");
     let created;
@@ -316,6 +321,8 @@ export class OnrampService {
           idempotencyKey: `onramp:${o.id}`,
         },
         o.tenantId,
+        // The vault leaves this order's own hold out of its capacity; nothing a client sends can say so.
+        { orderId: o.id },
       );
     } catch (e) {
       const code = e instanceof DomainError ? e.contract.code : "INTERNAL_ERROR";

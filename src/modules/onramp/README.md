@@ -18,6 +18,10 @@ worker                   3) pregunta al proveedor (autenticado, nunca el callbac
 La reserva va **antes** del QR: no existe un QR por un monto que el vault no podría pagar. Esa reserva cuenta contra el
 saldo y el límite diario del vault físico (`VaultDeps.heldElsewhere`), así que ni otra orden ni un pago directo pueden
 vender el mismo USDC; al crearse el payout, la reserva de la orden pasa a ser la del payout y deja de contarse dos veces.
+Ese traspaso solo lo hace la entrega de la propia orden (`create(…, { orderId })`, interno: ninguna ruta lo recibe) y el
+vault lo valida dentro de su transacción de admisión: la orden debe estar `VERIFIED` y retener, con el mismo tenant, vault,
+monto, referencia y clave `onramp:<orderId>`. Un payout directo nunca excluye una reserva, no puede reutilizar la
+referencia de una orden que retiene ni usar el espacio de claves `onramp:`.
 
 ## Decisiones
 
@@ -29,7 +33,7 @@ vender el mismo USDC; al crearse el payout, la reserva de la orden pasa a ser la
 | Payout con clave estable `onramp:<orderId>` y `externalRef` = referencia comercial de la orden | Un único payout ligado a la orden; tras una caída, el reintento encuentra el mismo. |
 | Pago exacto o revisión: parcial, exceso, tardío, anterior a la cotización, otra moneda, otro beneficiario, referencia bancaria repetida → `REVIEW` | Devolver dinero de más o de menos no se decide con una suposición. En revisión la reserva se conserva: puede haber entrado dinero. |
 | La evidencia no se completa: si el proveedor no informa importe, moneda, referencia bancaria, beneficiario o una hora legible, es `REVIEW` | `QrCollectionService.refresh` rellena con los datos del QR lo que el banco no dijo; la orden lee el proveedor directamente (`QrFiatCollector.check`) y no lo hace. |
-| El pago debe seguir confirmado al entregar | Un pago revertido o retirado entre la verificación y el payout pasa a `REVIEW`, no se entrega. |
+| El pago debe seguir confirmado, y ser el mismo, al entregar | Un pago revertido o retirado entre la verificación y el payout pasa a `REVIEW` (`PAYMENT_NOT_CONFIRMED`). Antes de crear el payout se aplica de nuevo el mismo juicio (importe, moneda, beneficiario, referencia, hora) y se compara con la evidencia guardada: un dato ausente o distinto es `REVIEW` (`EVIDENCE_UNAVAILABLE`, `EVIDENCE_CHANGED`…), con la reserva intacta y sin payout. |
 | Vence tras la gracia del QR (60 s después del fin que dice el proveedor) | Baneco solo acepta fecha de vencimiento: el QR puede pagarse después de la cotización; esos pagos son `LATE_PAYMENT`, no se pierden de vista. |
 | Entrega por la identidad congelada de la cotización | Rotar el vault después de cotizar no mueve el payout; una cotización contra un vault rotado no se honra (`VAULT_IDENTITY_MISMATCH`). |
 | `ONRAMP_AUTO_DELIVERY=false` por omisión | Un pago verificado espera, visible (obligación `DELIVER`), y no se envía nada. |

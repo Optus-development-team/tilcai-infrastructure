@@ -99,7 +99,7 @@ export async function onrampWorld(t: TestContext, opts: { feeBps?: number; autoD
         clock,
         log: silentLogger,
         // Igual que la composición real: lo que retienen las órdenes sin payout cuenta contra este vault.
-        heldElsewhere: ({ externalRef, identity: held }) => onrampRepo.held({ network: held.asset.network, vault: held.address, asset: held.asset.contract }, { tenantId, externalRef }),
+        heldElsewhere: (q, conversion) => onrampRepo.admissionHold(q, conversion),
         options: { pollMs: 1000, minConfirmations: 1 },
         policy: mode === "inspect" ? { ...ENABLED_VAULT_POLICY, admissionEnabled: false, submissionEnabled: false, resubmissionEnabled: false } : ENABLED_VAULT_POLICY,
       });

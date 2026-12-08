@@ -11339,3 +11339,47 @@ Cambié a `main` (cabeza de la PR #76). Hice merge de `upstream/main` (2 commits
 Reescribí título y descripción de la PR #76 para reflejar el alcance real (INF-00 a INF-06 sobre Core 0.3.0) en vez de "pin verified Core 0.2.0". Actualicé `docs/CORE_INTEGRATION.md` de la referencia `0.2.0` a `0.3.0`. Verifiqué el árbol fusionado: typecheck y lint limpios, 464/464 pruebas unitarias. Hice push a `origin/main` (confirmado con el usuario por tratarse de la cabeza de la PR) y disparé manualmente `ci-cd.yml` sobre el commit final (`b001d98`) porque la PR no tenía ninguna corrida: [run 47376066202](https://github.com/Optus-development-team/tilcai-infrastructure/actions/runs/47376066202), jobs `offline` y `verify` en verde, 469/469 pruebas.
 
 Publiqué un [comentario](https://github.com/TilcAI/tilcai-infrastructure/pull/76#issuecomment-7417548361) resumiendo las correcciones y solicitando revisión a @JHAMILCALI. Quedan fuera de este repositorio, solo anotados: `tilcai-sdk` sigue fijando Core 0.2.0, y `docs/mvp-avalanche-contracts.md`/`README.md` de `tilcai-core` sin sincronizar con v2.
+
+## 2026-12-07T22:32:05Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-12-orden-bob-usdc (PR #21)
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> en la rama de feat/inf-12-orden-bob-usdc la cual para el pr hay un conflicto del agent histori https://github.com/Optus-development-team/tilcai-infrastructure/pull/21 soluciona eso y crea un plan para solucinar lo que es https://github.com/Optus-development-team/tilcai-infrastructure/pull/21#pullrequestreview-6191971583 esos comentarios de lo que nos recomendo saul estos igual https://github.com/Optus-development-team/tilcai-infrastructure/pull/21#discussion_r4802091057 https://github.com/Optus-development-team/tilcai-infrastructure/pull/21#discussion_r4802091387 revisemos bien cual seria el palan a mejorar lo que nos recomienda
+
+### Salida
+
+Conflicto resuelto: merge de `origin/main` en la rama (commit d63fd05, subido). `AGENT_HISTORY.md` se combinó con `merge=union` (368 entradas de main + 6 propias = 374, ninguna perdida); GitHub no aplica ese driver, por eso mostraba conflicto. Con el merge: typecheck, lint y 508/508 pruebas en verde. Se probó reordenar las entradas por fecha, pero el archivo ya no estaba en orden estricto (movía 343), así que se descartó.
+
+Plan para las dos observaciones P1 de SaulChoque (sin implementar todavía): (1) la exclusión de reserva pasa de `externalRef` a un traspaso interno por `orderId`, validado dentro de la transacción de admisión, y un payout directo con la referencia de una orden abierta se rechaza; (2) `deliver` re-ejecuta `judgePayment` y compara con la evidencia guardada antes de crear el payout, con nueva razón de revisión `EVIDENCE_CHANGED`. Regresiones previstas en `test/unit/inf-12-onramp.test.ts`.
+
+## 2026-12-07T23:10:00Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-12-orden-bob-usdc (PR #21)
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> ok realizalas
+
+### Salida
+
+Implementados los dos fixes P1 de la revisión de SaulChoque. (1) `VaultDisbursementService.create(value, tenantId, conversion?)` recibe un traspaso interno `{ orderId }` que ninguna ruta HTTP pasa; `SqliteOnrampRepository.admissionHold` lo valida dentro de la transacción de admisión (orden `VERIFIED` con hold, mismo tenant, vault, monto, referencia y clave `onramp:<orderId>`) y `held` excluye por id de orden, no por `externalRef`. Un payout directo ya no excluye reservas, no reutiliza la referencia de una orden que retiene (`DUPLICATE`) ni usa el espacio de claves `onramp:` (`INVALID_INPUT`). (2) `deliver` vuelve a aplicar `judgePayment` y compara con la evidencia guardada (`changedEvidence`); cualquier ausencia o cambio va a `REVIEW` (`EVIDENCE_UNAVAILABLE` o la nueva `EVIDENCE_CHANGED`), sin payout y con la reserva intacta. 13 regresiones nuevas en `test/unit/inf-12-onramp.test.ts` (fallan contra el código anterior); la prueba de caída tras crear el payout ahora pasa el traspaso. Typecheck, lint y 520/520 en verde. README del onramp actualizado.
+
+## 2026-12-08T02:09:20Z · JHAMILCALI · Claude Code (Sonnet 5.5)
+
+- **Sesión:** n/d
+- **Rama:** feat/inf-12-orden-bob-usdc (PR #21)
+- **Repositorios:** tilcai-infrastructure
+
+### Prompt
+
+> segui trabjando en la taraea de donde te quedaste
+
+### Salida
+
+Se completó lo pendiente: la actualización del README del onramp (la edición anterior había fallado por saltos de línea) y el commit y push de los fixes a la rama del PR #21. Quedan sin hacer las respuestas en los dos hilos de revisión.

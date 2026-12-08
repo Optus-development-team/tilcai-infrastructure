@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { parseOnrampQuote, type OnrampQuote } from "tilcai-core/onramp";
 import { tx } from "../../db/sqlite.ts";
+import { DomainError } from "../../shared/errors.ts";
 import type { HoldState, OrderPhase, OrderRecord, ReviewRecord } from "./domain.ts";
 
 type Row = Record<string, string | number | null>;
@@ -50,14 +51,55 @@ export class SqliteOnrampRepository {
   }
 
   /**
-   * USDC held by orders that have not got a payout yet, on one physical vault. `except` leaves out the order whose own
-   * payout is being admitted: its hold is exactly the amount that payout takes.
+   * USDC held by orders that have not got a payout yet, on one physical vault. `exceptOrderId` leaves out the order whose
+   * own payout is being admitted: its hold is exactly the amount that payout takes.
    */
-  held(v: { network: string; vault: string; asset: string }, except?: { tenantId: string; externalRef: string }): bigint {
+  held(v: { network: string; vault: string; asset: string }, exceptOrderId?: string): bigint {
     const rows = this.db
-      .prepare("SELECT amount_atomic,tenant_id,external_ref FROM onramp_orders WHERE network=? AND vault=? AND asset=? AND hold_state='HELD'")
-      .all(v.network, v.vault.toLowerCase(), v.asset.toLowerCase()) as { amount_atomic: string; tenant_id: string; external_ref: string }[];
-    return rows.reduce((n, r) => (except && r.tenant_id === except.tenantId && r.external_ref === except.externalRef ? n : n + BigInt(r.amount_atomic)), 0n);
+      .prepare("SELECT id,amount_atomic FROM onramp_orders WHERE network=? AND vault=? AND asset=? AND hold_state='HELD'")
+      .all(v.network, v.vault.toLowerCase(), v.asset.toLowerCase()) as { id: string; amount_atomic: string }[];
+    return rows.reduce((n, r) => (r.id === exceptOrderId ? n : n + BigInt(r.amount_atomic)), 0n);
+  }
+
+  /**
+   * What the onramp contributes when the vault admits a payout, inside the vault's own admission transaction.
+   * Only the order's delivery may turn its hold into a payout (`conversion`, which no HTTP caller can supply); a direct
+   * payout never leaves out a hold, never takes the reference of an order that still holds, and never uses the
+   * `onramp:` key namespace. Returns the USDC that other operations hold on the vault.
+   */
+  admissionHold(
+    q: {
+      tenantId: string;
+      input: { externalRef: string; idempotencyKey: string; amountAtomic: string };
+      identity: { environment: string; address: string; asset: { network: string; contract: string } };
+    },
+    conversion?: { orderId: string },
+  ): bigint {
+    const { identity: id, input } = q;
+    const vault = { network: id.asset.network, vault: id.address, asset: id.asset.contract };
+    if (conversion) {
+      const o = this.order(conversion.orderId);
+      const authorised =
+        o !== undefined &&
+        o.tenantId === q.tenantId &&
+        o.environment === id.environment &&
+        o.phase === "VERIFIED" &&
+        o.holdState === "HELD" &&
+        o.externalRef === input.externalRef &&
+        input.idempotencyKey === `onramp:${o.id}` &&
+        o.amountAtomic === input.amountAtomic &&
+        o.network === vault.network &&
+        o.vault === vault.vault.toLowerCase() &&
+        o.asset === vault.asset.toLowerCase();
+      if (!authorised) throw new DomainError("FORBIDDEN", "not an authorised delivery of a verified onramp order");
+      return this.held(vault, o.id);
+    }
+    if (input.idempotencyKey.startsWith("onramp:")) throw new DomainError("INVALID_INPUT", "the onramp: idempotency namespace is reserved");
+    const taken = this.db
+      .prepare("SELECT 1 FROM onramp_orders WHERE tenant_id=? AND environment=? AND external_ref=? AND hold_state='HELD'")
+      .get(q.tenantId, id.environment, input.externalRef);
+    if (taken) throw new DomainError("DUPLICATE", "business reference held by an onramp order");
+    return this.held(vault);
   }
 
   /**

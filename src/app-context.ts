@@ -178,8 +178,7 @@ export function createAppContext(name: string, env: Env = loadEnv()): AppContext
           tenantId,
           ...(chainIndex ? { index: chainIndex } : {}),
           // INF-12: USDC held by onramp orders that have no payout yet counts against this vault's capacity.
-          heldElsewhere: ({ externalRef, identity: held }) =>
-            onrampRepo.held({ network: held.asset.network, vault: held.address, asset: held.asset.contract }, { tenantId, externalRef }),
+          heldElsewhere: (q, conversion) => onrampRepo.admissionHold(q, conversion),
           policy: relayer && mode === "full" ? policy : { ...policy, admissionEnabled: false, submissionEnabled: false, resubmissionEnabled: false },
           transactionsEnabled: runtime.transactionsEnabled,
           clock: systemClock,
