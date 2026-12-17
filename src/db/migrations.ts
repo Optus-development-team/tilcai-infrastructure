@@ -666,4 +666,57 @@ ALTER TABLE deposit_declarations ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'ten
 CREATE INDEX ix_deposit_declarations_tenant ON deposit_declarations(tenant_id, status);
 `,
   },
+  {
+    // INF-12: BOB→USDC onramp. Additive: quotes, orders (each with its own USDC hold, taken before the QR is issued) and
+    // the bank references already used. Nothing reads these tables unless ONRAMP_ENABLED is on.
+    id: 16,
+    sql: `
+CREATE TABLE onramp_quotes (
+  id TEXT PRIMARY KEY NOT NULL,
+  tenant_id TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+CREATE INDEX ix_onramp_quotes_tenant ON onramp_quotes(tenant_id, created_at);
+CREATE TABLE onramp_orders (
+  id TEXT PRIMARY KEY NOT NULL,
+  tenant_id TEXT NOT NULL,
+  environment TEXT NOT NULL CHECK (environment IN ('testnet','mainnet')),
+  external_ref TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  quote_id TEXT NOT NULL UNIQUE REFERENCES onramp_quotes(id),
+  network TEXT NOT NULL,
+  vault TEXT NOT NULL,
+  asset TEXT NOT NULL,
+  amount_atomic TEXT NOT NULL CHECK (amount_atomic NOT GLOB '*[^0-9]*' AND length(amount_atomic) > 0),
+  hold_state TEXT NOT NULL CHECK (hold_state IN ('HELD','CONSUMED','RELEASED')),
+  phase TEXT NOT NULL CHECK (phase IN ('RESERVED','OPEN','VERIFIED','REVIEW','CLOSED')),
+  collection_id TEXT,
+  collection_json TEXT,
+  collection_expires_at TEXT,
+  fiat_evidence_json TEXT,
+  review_json TEXT,
+  close_reason TEXT,
+  disbursement_id TEXT,
+  delivery_attempts INTEGER NOT NULL DEFAULT 0,
+  delivery_error TEXT,
+  next_check_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (tenant_id, environment, idempotency_key),
+  UNIQUE (tenant_id, environment, external_ref)
+);
+CREATE INDEX ix_onramp_orders_due ON onramp_orders(phase, next_check_at);
+CREATE INDEX ix_onramp_orders_vault ON onramp_orders(network, vault, asset, hold_state);
+CREATE TABLE onramp_fiat_payments (
+  provider TEXT NOT NULL,
+  bank_reference TEXT NOT NULL,
+  order_id TEXT NOT NULL REFERENCES onramp_orders(id),
+  recorded_at TEXT NOT NULL,
+  PRIMARY KEY (provider, bank_reference)
+);
+`,
+  },
 ];

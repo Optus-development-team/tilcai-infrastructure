@@ -59,6 +59,10 @@ export class BanecoProvider implements QrProvider {
     return Boolean(this.c.baseUrl && this.c.user && this.c.password && this.c.encryptionKey && this.c.paymentAccount);
   }
 
+  beneficiaryAccount(): string | null {
+    return this.c.paymentAccount || null;
+  }
+
   // ── AES ───────────────────────────────────────────────────────────────────
 
   private key(): Buffer {
